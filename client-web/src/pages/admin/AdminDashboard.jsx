@@ -17,6 +17,7 @@ import {
   ArrowUpRight,
   ShieldCheck,
   Star,
+  Send,
   X,
 } from "lucide-react";
 
@@ -37,6 +38,7 @@ import {
 } from "recharts";
 import StatusBadge from "../../components/admin/StatusBadge";
 import StatCard from "../../components/admin/StatCard";
+import AdminDispatchPanel from "../../components/admin/AdminDispatchPanel";
 
 const initialBuses = [
   {
@@ -63,6 +65,7 @@ const navItems = [
   { id: "bookings", label: "Đặt vé", icon: Ticket },
   { id: "payments", label: "Thanh toán", icon: CreditCard },
   { id: "buses", label: "Quản lý xe", icon: MapPinned },
+  { id: "dispatch", label: "Điều phối tài xế", icon: Send },
 ];
 
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
@@ -3527,6 +3530,17 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                 </div>
               </div>
             </section>
+          )}
+
+          {/* ĐIỀU PHỐI & PHÂN CÔNG TÀI XẾ (DISPATCH SERVICE) */}
+          {active === "dispatch" && (
+            <AdminDispatchPanel
+              token={token}
+              trips={trips}
+              users={users}
+              buses={buses}
+              searchQuery={search}
+            />
           )}
 
           {/* QUẢN LÝ VOUCHER */}
