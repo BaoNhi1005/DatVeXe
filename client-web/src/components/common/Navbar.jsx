@@ -8,7 +8,8 @@ export default function Navbar({
   onLogout, 
   onOpenMyTickets, 
   onOpenProfile,
-  onOpenDriverMode 
+  onOpenDriverMode,
+  onOpenAdminMode
 }) {
   return (
     <header className="sticky top-0 z-50 bg-brand-900/95 backdrop-blur-md text-white shadow-lg border-b border-brand-800">
@@ -77,7 +78,7 @@ export default function Navbar({
             {/* Nếu là Quản trị viên (Admin) ➔ Hiện menu Cổng Quản Trị */}
             {currentUser?.role === "ADMIN" && (
               <button
-                onClick={() => alert("Chào mừng Quản trị viên! Khi hoàn thiện ghép nhánh admin của nhóm, nút này sẽ mở trực tiếp Cổng Quản trị Điều hành (Admin Dashboard).")}
+                onClick={onOpenAdminMode}
                 className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 hover:bg-indigo-500/30 transition-all font-bold text-xs"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />

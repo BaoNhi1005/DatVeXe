@@ -93,7 +93,12 @@ const statusName = (status) =>
     MAINTENANCE: "Bảo trì",
   })[status] || status;
 
-export default function AdminDashboard({ user, token, onLogout }) {
+export default function AdminDashboard({
+  user,
+  token,
+  onLogout,
+  onSwitchToUserView,
+}) {
   const authToken = token || user?.token;
 
   const [active, setActive] = useState("overview");
@@ -1587,6 +1592,17 @@ export default function AdminDashboard({ user, token, onLogout }) {
             <p className="text-xs text-slate-400">Administrator</p>
           </div>
         </div>
+
+        {onSwitchToUserView && (
+          <button
+            type="button"
+            onClick={onSwitchToUserView}
+            className="mb-1.5 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 transition"
+          >
+            <ArrowUpRight className="h-4 w-4" />
+            Giao diện khách hàng
+          </button>
+        )}
 
         <button
           onClick={onLogout}

@@ -36,6 +36,7 @@ import {
 export default function App() {
   // Trạng thái tài khoản người dùng đăng nhập (Khởi tạo null, tự động khôi phục từ JWT Token nếu có)
   const [currentUser, setCurrentUser] = useState(null);
+  const [isAdminView, setIsAdminView] = useState(true);
 
   useEffect(() => {
     const token = getToken();
@@ -321,16 +322,18 @@ export default function App() {
       return 0; // Mặc định
     });
 
-  // Admin dùng dashboard riêng, vẫn dùng token JWT của user-service.
-  if (currentUser?.role === 'ADMIN') {
+  // Admin dùng dashboard riêng, có thể chuyển qua lại với giao diện khách hàng
+  if (currentUser?.role === 'ADMIN' && isAdminView) {
     return (
       <AdminDashboard
         user={currentUser}
         token={getToken()}
+        onSwitchToUserView={() => setIsAdminView(false)}
         onLogout={() => {
           clearToken();
           setCurrentUser(null);
           setUserTickets([]);
+          setIsAdminView(true);
         }}
       />
     );
@@ -349,6 +352,7 @@ export default function App() {
           clearToken();
           setCurrentUser(null);
           setUserTickets([]);
+          setIsAdminView(true);
         }}
         onOpenMyTickets={() => {
           if (!currentUser) {
@@ -359,6 +363,7 @@ export default function App() {
           }
         }}
         onOpenDriverMode={() => setIsDriverModalOpen(true)}
+        onOpenAdminMode={() => setIsAdminView(true)}
       />
 
       {/* 2. Màn hình hoàn tất đặt vé (E-Ticket) */}
