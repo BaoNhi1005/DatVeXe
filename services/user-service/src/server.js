@@ -5,7 +5,7 @@ const swaggerUi = require('swagger-ui-express');
 
 dotenv.config();
 
-const { testConnection } = require('./config/db');
+const { pool, testConnection } = require('./config/db');
 const swaggerSpec = require('./config/swagger');
 const authRoutes = require('./routes/authRoutes');
 const userRoutes = require('./routes/userRoutes');
@@ -44,9 +44,28 @@ app.use((req, res) => {
   });
 });
 
+// Tự động đồng bộ schema (idempotent) cho các máy đang dùng user_db bản cũ
+async function ensureUserSchema() {
+  const dbName = process.env.DB_NAME || 'user_db';
+  try {
+    const [cols] = await pool.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'users' AND COLUMN_NAME = 'deleted_at'`,
+      [dbName]
+    );
+    if (cols.length === 0) {
+      await pool.query('ALTER TABLE users ADD COLUMN deleted_at DATETIME NULL DEFAULT NULL AFTER is_active');
+      console.log('🛠️ [user-service] Auto-migrated: added users.deleted_at');
+    }
+  } catch (err) {
+    console.error('⚠️ [user-service] Auto-migrate warning:', err.message);
+  }
+}
+
 // 5. Khởi động máy chủ & Kiểm tra kết nối CSDL
 async function startServer() {
   await testConnection();
+  await ensureUserSchema();
   
   app.listen(PORT, () => {
     console.log(`🚀 [user-service] đang chạy tại: http://localhost:${PORT}`);

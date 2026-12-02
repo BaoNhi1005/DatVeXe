@@ -1,0 +1,30 @@
+const jwt = require('jsonwebtoken');
+
+function authenticateToken(req, res, next) {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ success: false, message: 'Vui lòng đăng nhập để tiếp tục.' });
+  }
+
+  jwt.verify(token, process.env.JWT_SECRET || 'EcoBusSuperSecretKey2026ServiceOrientedArch!@#', (error, user) => {
+    if (error) {
+      return res.status(403).json({ success: false, message: 'Mã xác thực không hợp lệ hoặc đã hết hạn.' });
+    }
+    req.user = user;
+    next();
+  });
+}
+
+function authorizeRoles(...allowedRoles) {
+  return (req, res, next) => {
+    const role = String(req.user?.role || '').toUpperCase();
+    if (!allowedRoles.map(value => String(value).toUpperCase()).includes(role)) {
+      return res.status(403).json({ success: false, message: 'Bạn không có quyền truy cập chức năng này.' });
+    }
+    next();
+  };
+}
+
+module.exports = { authenticateToken, authorizeRoles };

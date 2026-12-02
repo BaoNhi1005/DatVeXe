@@ -14,7 +14,8 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^1.70.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "recharts": "^2.15.4"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

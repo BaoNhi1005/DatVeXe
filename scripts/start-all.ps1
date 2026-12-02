@@ -93,6 +93,7 @@ if (Test-Port 3306) {
 
 # ---------------------------------------------------------------------
 # 2. Databases (only created if missing - existing data is never touched)
+# NOTE: 00_RESET_AND_INIT_ALL.sql is intentionally excluded; run it manually only for a deliberate clean reinstall.
 # ---------------------------------------------------------------------
 Write-Step '2/4  Project databases'
 
@@ -111,13 +112,13 @@ if (-not $mysqlClient -or -not (Test-Path $mysqlClient)) {
     exit 1
   }
 
-  Get-ChildItem (Join-Path $Root 'database') -Filter '0*.sql' | Sort-Object Name | ForEach-Object {
+  Get-ChildItem (Join-Path $Root 'database') -Filter '*.sql' | Where-Object { $_.Name -match '^0[1-8]_' } | Sort-Object Name | ForEach-Object {
     $dbName = $_.BaseName -replace '^\d+_', ''
     if ($existing -contains $dbName) {
       Write-Skip "$dbName already exists"
     } else {
       $sqlSourcePath = $_.FullName -replace '\\', '/'
-      & $mysqlClient @mysqlArgs "--execute=source $sqlSourcePath"
+      & $mysqlClient @mysqlArgs "--execute=source `"$sqlSourcePath`""
       if ($LASTEXITCODE -eq 0) { Write-Ok "$dbName created from $($_.Name)" }
       else { Write-Fail "$dbName - import of $($_.Name) failed" }
     }

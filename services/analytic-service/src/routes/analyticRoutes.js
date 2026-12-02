@@ -1,8 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const analyticController = require('../controllers/analyticController');
+const adminDashboardController = require('../controllers/adminDashboardController');
 const { authMiddleware, internalOrAdminMiddleware } = require('../middlewares/authMiddleware');
 const roleMiddleware = require('../middlewares/roleMiddleware');
+
+router.get('/admin/dashboard', authMiddleware, roleMiddleware('ADMIN'), adminDashboardController.getAdminDashboard);
 
 /**
  * @swagger

@@ -36,6 +36,7 @@ CREATE TABLE `users` (
     `membership_tier` ENUM('BRONZE', 'SILVER', 'GOLD') DEFAULT 'BRONZE',
     `loyalty_points` INT DEFAULT 0,
     `is_active` BOOLEAN DEFAULT TRUE,
+    `deleted_at` DATETIME NULL DEFAULT NULL,
     `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT `fk_users_role` FOREIGN KEY (`role_id`) REFERENCES `roles` (`id`) ON DELETE RESTRICT
@@ -66,7 +67,7 @@ CREATE TABLE `loyalty_history` (
 -- =============================================
 -- DỮ LIỆU MẪU BAN ĐẦU (SEED DATA)
 -- Mật khẩu mặc định cho các tài khoản test là: "Password123@"
--- Hash Bcrypt: $2b$10$wN1QeF00mI2V9g1i4h7G8.N70Q3vB76mQJ009j8k7l6m5n4o3p2q1 (mô phỏng)
+-- Hash Bcrypt hop le cho Password123@: $2a$10$nXd.5.id.ghIP45IrON5JuWmVt1Af1VDhvcrwN0dep1Y2lXROuwLy
 -- =============================================
 
 INSERT INTO `roles` (`id`, `name`, `description`) VALUES
@@ -75,10 +76,10 @@ INSERT INTO `roles` (`id`, `name`, `description`) VALUES
 (3, 'DRIVER', 'Tài xế / Nhân viên phụ trách chuyến xe');
 
 INSERT INTO `users` (`id`, `role_id`, `full_name`, `email`, `phone`, `password_hash`, `membership_tier`, `loyalty_points`) VALUES
-(1, 1, 'Nguyễn Quản Trị', 'admin@vexere.com', '0901000001', '$2b$10$eE..mockedAdminHashForTestingPurposesOnly..', 'GOLD', 2500),
-(2, 3, 'Trần Văn Lái (Tài xế 1)', 'driver1@vexere.com', '0902000001', '$2b$10$eE..mockedDriverHashForTestingPurposesOnly..', 'BRONZE', 0),
-(3, 3, 'Lê Văn Tài (Tài xế 2)', 'driver2@vexere.com', '0902000002', '$2b$10$eE..mockedDriverHashForTestingPurposesOnly..', 'BRONZE', 0),
-(4, 2, 'Hoàng Khách Hàng', 'khachhang@gmail.com', '0903000001', '$2b$10$eE..mockedCustomerHashForTestingPurposes..', 'SILVER', 850);
+(1, 1, 'Nguyễn Quản Trị', 'admin@vexere.com', '0901000001', '$2a$10$nXd.5.id.ghIP45IrON5JuWmVt1Af1VDhvcrwN0dep1Y2lXROuwLy', 'GOLD', 2500),
+(2, 3, 'Trần Văn Lái (Tài xế 1)', 'driver1@vexere.com', '0902000001', '$2a$10$nXd.5.id.ghIP45IrON5JuWmVt1Af1VDhvcrwN0dep1Y2lXROuwLy', 'BRONZE', 0),
+(3, 3, 'Lê Văn Tài (Tài xế 2)', 'driver2@vexere.com', '0902000002', '$2a$10$nXd.5.id.ghIP45IrON5JuWmVt1Af1VDhvcrwN0dep1Y2lXROuwLy', 'BRONZE', 0),
+(4, 2, 'Hoàng Khách Hàng', 'khachhang@gmail.com', '0903000001', '$2a$10$nXd.5.id.ghIP45IrON5JuWmVt1Af1VDhvcrwN0dep1Y2lXROuwLy', 'SILVER', 850);
 
 INSERT INTO `driver_profiles` (`user_id`, `license_number`, `experience_years`, `status`) VALUES
 (2, 'GPLX-HN-99881', 5, 'ACTIVE'),
@@ -460,8 +461,8 @@ CREATE TABLE `journey_logs` (
 -- =============================================
 
 INSERT INTO `driver_assignments` (`id`, `trip_id`, `driver_id`, `driver_name`, `bus_plate`, `route_name`, `shift_date`, `departure_time`, `status`, `notes`, `assigned_by`) VALUES
-(1, 1, 2, 'Trần Văn Lái (Tài xế 1)', '29B-999.88', 'Hà Nội (BX Mỹ Đình) → Sa Pa', '2026-11-25', '22:00', 'IN_PROGRESS', 'Xe Limousine VIP 34 phòng - Chạy cao tốc Nội Bài Lào Cai', 1),
-(2, 2, 3, 'Lê Văn Tài (Tài xế 2)', '51B-888.66', 'TP.HCM (BX Miền Đông) → Đà Lạt', '2026-11-26', '23:00', 'ASSIGNED', 'Kiểm tra kỹ phanh và lốp trước khi xuất bến', 1);
+(1, 1, 2, 'Trần Văn Lái (Tài xế 1)', '29B-998.88', 'Hà Nội (BX Mỹ Đình) → Sa Pa', DATE_ADD(CURDATE(), INTERVAL 1 DAY), '22:00', 'IN_PROGRESS', 'Xe Limousine VIP 34 phòng - Chạy cao tốc Nội Bài Lào Cai', 1),
+(2, 2, 3, 'Lê Văn Tài (Tài xế 2)', '51B-123.45', 'TP.HCM (BX Miền Đông) → Đà Lạt', DATE_ADD(CURDATE(), INTERVAL 2 DAY), '23:00', 'ASSIGNED', 'Kiểm tra kỹ phanh và lốp trước khi xuất bến', 1);
 
 INSERT INTO `journey_logs` (`assignment_id`, `checkpoint_name`, `event_type`, `description`, `latitude`, `longitude`) VALUES
 (1, 'Bến xe Mỹ Đình, Hà Nội', 'DEPARTED', 'Xe xuất bến đúng giờ, đủ 18/20 hành khách đã check-in QR.', 21.0285110, 105.7782230),

@@ -1,8 +1,11 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const userController = require('../controllers/userController');
-const { authenticateToken, authenticateInternalOrAdmin } = require('../middlewares/authMiddleware');
-const { authorizeRoles } = require('../middlewares/roleMiddleware');
+const userController = require("../controllers/userController");
+const {
+  authenticateToken,
+  authenticateInternalOrAdmin,
+} = require("../middlewares/authMiddleware");
+const { authorizeRoles } = require("../middlewares/roleMiddleware");
 
 /**
  * @swagger
@@ -25,7 +28,7 @@ const { authorizeRoles } = require('../middlewares/roleMiddleware');
  *       401:
  *         description: Chưa đăng nhập hoặc token không hợp lệ
  */
-router.get('/profile', authenticateToken, userController.getProfile);
+router.get("/profile", authenticateToken, userController.getProfile);
 
 /**
  * @swagger
@@ -59,7 +62,7 @@ router.get('/profile', authenticateToken, userController.getProfile);
  *       409:
  *         description: Số điện thoại bị trùng
  */
-router.put('/profile', authenticateToken, userController.updateProfile);
+router.put("/profile", authenticateToken, userController.updateProfile);
 
 /**
  * @swagger
@@ -90,7 +93,11 @@ router.put('/profile', authenticateToken, userController.updateProfile);
  *       400:
  *         description: Mật khẩu cũ sai hoặc mật khẩu mới quá ngắn
  */
-router.put('/change-password', authenticateToken, userController.changePassword);
+router.put(
+  "/change-password",
+  authenticateToken,
+  userController.changePassword,
+);
 
 /**
  * @swagger
@@ -104,7 +111,11 @@ router.put('/change-password', authenticateToken, userController.changePassword)
  *       200:
  *         description: Danh sách biến động điểm thưởng
  */
-router.get('/loyalty-history', authenticateToken, userController.getLoyaltyHistory);
+router.get(
+  "/loyalty-history",
+  authenticateToken,
+  userController.getLoyaltyHistory,
+);
 
 /**
  * @swagger
@@ -137,8 +148,31 @@ router.get('/loyalty-history', authenticateToken, userController.getLoyaltyHisto
  *       200:
  *         description: Cập nhật điểm và thăng hạng thành công
  */
-router.post('/loyalty-points', authenticateInternalOrAdmin, userController.updateLoyaltyPoints);
+router.post(
+  "/loyalty-points",
+  authenticateInternalOrAdmin,
+  userController.updateLoyaltyPoints,
+);
 
+// Admin Dashboard: quản lý tài khoản và trạng thái hoạt động
+router.get(
+  "/admin/users",
+  authenticateToken,
+  authorizeRoles("ADMIN"),
+  userController.adminGetUsers,
+);
+router.patch(
+  "/admin/users/:id/status",
+  authenticateToken,
+  authorizeRoles("ADMIN"),
+  userController.adminUpdateUserStatus,
+);
+router.delete(
+  "/admin/users/:id",
+  authenticateToken,
+  authorizeRoles("ADMIN"),
+  userController.adminDeleteUser,
+);
 /**
  * @swagger
  * /api/users/admin/drivers:
@@ -153,7 +187,12 @@ router.post('/loyalty-points', authenticateInternalOrAdmin, userController.updat
  *       403:
  *         description: Không có quyền ADMIN
  */
-router.get('/admin/drivers', authenticateToken, authorizeRoles('ADMIN'), userController.getAllDrivers);
+router.get(
+  "/admin/drivers",
+  authenticateToken,
+  authorizeRoles("ADMIN"),
+  userController.getAllDrivers,
+);
 
 /**
  * @swagger
@@ -197,6 +236,11 @@ router.get('/admin/drivers', authenticateToken, authorizeRoles('ADMIN'), userCon
  *       409:
  *         description: Email, SĐT hoặc GPLX bị trùng
  */
-router.post('/admin/drivers', authenticateToken, authorizeRoles('ADMIN'), userController.createDriverAccount);
+router.post(
+  "/admin/drivers",
+  authenticateToken,
+  authorizeRoles("ADMIN"),
+  userController.createDriverAccount,
+);
 
 module.exports = router;

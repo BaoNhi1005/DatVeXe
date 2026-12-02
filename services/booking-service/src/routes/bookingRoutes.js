@@ -1,6 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const bookingController = require('../controllers/bookingController');
+const adminBookingController = require('../controllers/adminBookingController');
+const roleMiddleware = require('../middlewares/roleMiddleware');
 const { authMiddleware, optionalAuthMiddleware, internalOrAdminMiddleware } = require('../middlewares/authMiddleware');
 
 /**
@@ -28,6 +30,10 @@ const { authMiddleware, optionalAuthMiddleware, internalOrAdminMiddleware } = re
  *       409:
  *         description: "Ghế đã có người đặt hoặc đang bị khóa"
  */
+// Admin Dashboard: danh sách đặt vé và 5 đơn gần nhất
+router.get('/admin/bookings', authMiddleware, roleMiddleware('ADMIN'), adminBookingController.getAdminBookings);
+router.get('/admin/bookings/recent', authMiddleware, roleMiddleware('ADMIN'), adminBookingController.getRecentAdminBookings);
+
 router.post('/hold-seats', bookingController.holdSeats);
 
 /**
@@ -118,7 +124,7 @@ router.get('/my-bookings', optionalAuthMiddleware, bookingController.getMyBookin
  *       200:
  *         description: "Danh sách ghế đã bán và đang khóa"
  */
-router.get('/trips/:tripId/occupied-seats', bookingController.getOccupiedSeatsByTrip);
+router.get('/trips/:tripId/occupied-seats', internalOrAdminMiddleware, bookingController.getOccupiedSeatsByTrip);
 
 /**
  * @swagger

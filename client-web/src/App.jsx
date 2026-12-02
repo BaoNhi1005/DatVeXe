@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import AdminDashboard from './pages/admin/AdminDashboard';
 // Services API
 import { getToken, clearToken, getProfileApi } from './services/userApi';
 import {
@@ -84,8 +85,10 @@ export default function App() {
     try {
       const list = await searchTripsApi(params);
       setTrips(list);
+      return list;
     } catch (err) {
       console.error('Lỗi tải chuyến xe:', err);
+      return [];
     } finally {
       setIsLoadingTrips(false);
     }
@@ -211,8 +214,8 @@ export default function App() {
   };
 
   const handlePaymentSuccess = async (orderData) => {
-    await loadTrips();
-    await loadMyBookings();
+    const refreshedTrips = await loadTrips();
+    await loadMyBookings(refreshedTrips);
 
     // Chuyển sang màn hình hiển thị vé điện tử vừa đặt
     setActiveCheckoutTrip(null);
@@ -317,6 +320,21 @@ export default function App() {
       if (sortBy === "RATING_DESC") return (b.rating || 0) - (a.rating || 0);
       return 0; // Mặc định
     });
+
+  // Admin dùng dashboard riêng, vẫn dùng token JWT của user-service.
+  if (currentUser?.role === 'ADMIN') {
+    return (
+      <AdminDashboard
+        user={currentUser}
+        token={getToken()}
+        onLogout={() => {
+          clearToken();
+          setCurrentUser(null);
+          setUserTickets([]);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 font-sans text-slate-800">

@@ -1,7 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const paymentController = require('../controllers/paymentController');
-const { internalOrAdminMiddleware } = require('../middlewares/authMiddleware');
+const adminPaymentController = require('../controllers/adminPaymentController');
+const { authMiddleware, internalOrAdminMiddleware } = require('../middlewares/authMiddleware');
+const requireAdmin = (req, res, next) => String(req.user?.role || '').toUpperCase() === 'ADMIN' ? next() : res.status(403).json({ success: false, message: 'Chỉ Admin mới có quyền truy cập.' });
 
 /**
  * @swagger
@@ -30,6 +32,7 @@ const { internalOrAdminMiddleware } = require('../middlewares/authMiddleware');
  *       409:
  *         description: "Đơn đặt vé đã thanh toán trước đó"
  */
+router.get('/admin/payments', authMiddleware, requireAdmin, adminPaymentController.getAdminPayments);
 router.get('/bank-info', paymentController.getBankInfoPreview);
 router.post('/initiate', paymentController.initiatePayment);
 

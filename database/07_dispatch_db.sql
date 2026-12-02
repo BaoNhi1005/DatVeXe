@@ -43,8 +43,8 @@ CREATE TABLE `journey_logs` (
 -- =============================================
 
 INSERT INTO `driver_assignments` (`id`, `trip_id`, `driver_id`, `driver_name`, `bus_plate`, `route_name`, `shift_date`, `departure_time`, `status`, `notes`, `assigned_by`) VALUES
-(1, 1, 2, 'Trần Văn Lái (Tài xế 1)', '29B-999.88', 'Hà Nội (BX Mỹ Đình) → Sa Pa', '2026-11-25', '22:00', 'IN_PROGRESS', 'Xe Limousine VIP 34 phòng - Chạy cao tốc Nội Bài Lào Cai', 1),
-(2, 2, 3, 'Lê Văn Tài (Tài xế 2)', '51B-888.66', 'TP.HCM (BX Miền Đông) → Đà Lạt', '2026-11-26', '23:00', 'ASSIGNED', 'Kiểm tra kỹ phanh và lốp trước khi xuất bến', 1);
+(1, 1, 2, 'Trần Văn Lái (Tài xế 1)', '29B-998.88', 'Hà Nội (BX Mỹ Đình) → Sa Pa', DATE_ADD(CURDATE(), INTERVAL 1 DAY), '22:00', 'IN_PROGRESS', 'Xe Limousine VIP 34 phòng - Chạy cao tốc Nội Bài Lào Cai', 1),
+(2, 2, 3, 'Lê Văn Tài (Tài xế 2)', '51B-123.45', 'TP.HCM (BX Miền Đông) → Đà Lạt', DATE_ADD(CURDATE(), INTERVAL 2 DAY), '23:00', 'ASSIGNED', 'Kiểm tra kỹ phanh và lốp trước khi xuất bến', 1);
 
 INSERT INTO `journey_logs` (`assignment_id`, `checkpoint_name`, `event_type`, `description`, `latitude`, `longitude`) VALUES
 (1, 'Bến xe Mỹ Đình, Hà Nội', 'DEPARTED', 'Xe xuất bến đúng giờ, đủ 18/20 hành khách đã check-in QR.', 21.0285110, 105.7782230),

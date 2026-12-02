@@ -389,11 +389,53 @@ const deactivateVoucher = async (req, res) => {
   }
 };
 
+const getAdminVouchers = async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT id, code, title, description, discount_type, discount_value,
+             max_discount_amount, min_order_amount, route_filter,
+             usage_limit, used_count, start_date, end_date, is_active, created_at
+      FROM vouchers ORDER BY created_at DESC, id DESC
+    `);
+    const [usageRows] = await pool.query(`
+      SELECT COUNT(*) AS total_used, COALESCE(SUM(discount_amount), 0) AS total_discount
+      FROM voucher_usages
+    `);
+    const now = new Date();
+    const summary = {
+      total: rows.length,
+      active: 0,
+      expired: 0,
+      exhausted: 0,
+      inactive: 0,
+      upcoming: 0,
+      used: Number(usageRows[0]?.total_used || 0),
+      discountTotal: Number(usageRows[0]?.total_discount || 0),
+    };
+    for (const voucher of rows) {
+      if (!voucher.is_active) summary.inactive++;
+      else if (now < new Date(voucher.start_date)) summary.upcoming++;
+      else if (now > new Date(voucher.end_date)) summary.expired++;
+      else if (Number(voucher.used_count) >= Number(voucher.usage_limit))
+        summary.exhausted++;
+      else summary.active++;
+    }
+    return res.status(200).json({ success: true, data: rows, summary });
+  } catch (error) {
+    console.error("Admin get vouchers error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Lỗi server khi lấy danh sách voucher.",
+    });
+  }
+};
+
 module.exports = {
   getAvailableVouchers,
   validateVoucher,
   applyVoucher,
   redeemPointsToVoucher,
   createVoucher,
-  deactivateVoucher
+  deactivateVoucher,
+  getAdminVouchers
 };

@@ -5,6 +5,14 @@ const reviewController = require('../controllers/reviewController');
 const { authenticateToken, optionalAuth } = require('../middlewares/authMiddleware');
 const { authorizeRoles } = require('../middlewares/roleMiddleware');
 
+// Admin Dashboard: danh sách chuyến, xe, trạng thái và đánh giá
+router.get('/admin/trips', authenticateToken, authorizeRoles('ADMIN'), tripController.adminGetTrips);
+router.patch('/admin/trips/:id/status', authenticateToken, authorizeRoles('ADMIN'), tripController.adminUpdateTripStatus);
+router.get('/admin/buses', authenticateToken, authorizeRoles('ADMIN'), tripController.adminGetBuses);
+router.patch('/admin/buses/:id/status', authenticateToken, authorizeRoles('ADMIN'), tripController.adminUpdateBusStatus);
+router.get('/admin/reviews', authenticateToken, authorizeRoles('ADMIN'), reviewController.getAllReviews);
+
+
 /**
  * @swagger
  * tags:

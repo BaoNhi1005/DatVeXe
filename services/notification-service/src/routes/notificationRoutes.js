@@ -1,7 +1,10 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const notificationController = require('../controllers/notificationController');
-
+const notificationController = require("../controllers/notificationController");
+const {
+  authenticateToken,
+  authorizeRoles,
+} = require("../middlewares/notification-authMiddleware");
 /**
  * @swagger
  * tags:
@@ -27,7 +30,10 @@ const notificationController = require('../controllers/notificationController');
  *       400:
  *         description: "Thiếu dữ liệu đầu vào"
  */
-router.post('/booking-confirmation', notificationController.sendBookingConfirmation);
+router.post(
+  "/booking-confirmation",
+  notificationController.sendBookingConfirmation,
+);
 
 /**
  * @swagger
@@ -45,7 +51,7 @@ router.post('/booking-confirmation', notificationController.sendBookingConfirmat
  *       201:
  *         description: "Gửi thông báo hoàn tiền thành công"
  */
-router.post('/refund-notice', notificationController.sendRefundNotice);
+router.post("/refund-notice", notificationController.sendRefundNotice);
 
 /**
  * @swagger
@@ -63,7 +69,7 @@ router.post('/refund-notice', notificationController.sendRefundNotice);
  *       201:
  *         description: "Gửi nhắc nhở thành công"
  */
-router.post('/trip-reminder', notificationController.sendTripReminder);
+router.post("/trip-reminder", notificationController.sendTripReminder);
 
 /**
  * @swagger
@@ -97,6 +103,11 @@ router.post('/trip-reminder', notificationController.sendTripReminder);
  *       200:
  *         description: "Danh sách lịch sử thông báo"
  */
-router.get('/history', notificationController.getNotificationHistory);
+router.get(
+  "/history",
+  authenticateToken,
+  authorizeRoles("ADMIN"),
+  notificationController.getNotificationHistory,
+);
 
 module.exports = router;

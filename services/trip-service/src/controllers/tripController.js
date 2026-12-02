@@ -8,6 +8,7 @@ async function fetchOccupiedSeats(tripId) {
   const timeout = setTimeout(() => controller.abort(), 2000);
   try {
     const resp = await fetch(`${BOOKING_SERVICE_URL}/api/bookings/trips/${tripId}/occupied-seats`, {
+      headers: { 'x-internal-key': process.env.INTERNAL_SERVICE_KEY || 'EcoBusInternalServiceSecret2026!@#' },
       signal: controller.signal
     });
     clearTimeout(timeout);
@@ -413,6 +414,54 @@ async function updateTripStatus(req, res) {
   }
 }
 
+// Admin: danh sách chuyến xe theo cấu trúc tương thích giao diện quản trị
+async function adminGetTrips(req, res) {
+  try {
+    const [trips] = await pool.query(`
+      SELECT t.id, CONCAT(origin.name, ' → ', destination.name) AS route,
+             b.plate_number AS bus, COALESCE(u.full_name, 'Chưa phân công') AS driver,
+             t.departure_time AS departure, t.arrival_time AS arrival, t.price, t.status
+      FROM trips t JOIN routes r ON t.route_id = r.id
+      JOIN stations origin ON r.origin_station_id = origin.id
+      JOIN stations destination ON r.destination_station_id = destination.id
+      JOIN buses b ON t.bus_id = b.id
+      LEFT JOIN user_db.users u ON t.driver_id = u.id
+      ORDER BY t.departure_time ASC, t.id DESC`);
+    return res.json({ status: 'success', success: true, total: trips.length, trips });
+  } catch (error) {
+    console.error('adminGetTrips:', error);
+    return res.status(500).json({ status: 'error', success: false, message: 'Không thể tải danh sách chuyến xe: ' + error.message });
+  }
+}
+async function adminUpdateTripStatus(req, res) {
+  try {
+    const id = Number(req.params.id); const { status } = req.body;
+    const allowed = ['SCHEDULED', 'DEPARTED', 'COMPLETED', 'CANCELLED'];
+    if (!Number.isInteger(id) || id <= 0 || !allowed.includes(String(status).toUpperCase()))
+      return res.status(400).json({ status: 'error', success: false, message: 'ID hoặc trạng thái chuyến xe không hợp lệ.' });
+    const [result] = await pool.query('UPDATE trips SET status = ? WHERE id = ?', [String(status).toUpperCase(), id]);
+    if (!result.affectedRows) return res.status(404).json({ status: 'error', success: false, message: 'Không tìm thấy chuyến xe.' });
+    return res.json({ status: 'success', success: true, message: 'Cập nhật trạng thái chuyến xe thành công.', trip: { id, status: String(status).toUpperCase() } });
+  } catch (error) { return res.status(500).json({ status: 'error', success: false, message: 'Không thể cập nhật trạng thái chuyến xe.' }); }
+}
+async function adminGetBuses(req, res) {
+  try {
+    const [buses] = await pool.query(`SELECT b.id, b.plate_number, b.bus_type, b.floor_count, b.total_seats, b.status,
+      (SELECT COUNT(*) FROM trips t WHERE t.bus_id=b.id) AS total_trips FROM buses b ORDER BY b.id DESC`);
+    return res.json({ status: 'success', success: true, total: buses.length, buses });
+  } catch (error) { return res.status(500).json({ status: 'error', success: false, message: 'Không thể tải danh sách xe: ' + error.message }); }
+}
+async function adminUpdateBusStatus(req, res) {
+  try {
+    const id = Number(req.params.id); const { status } = req.body;
+    if (!Number.isInteger(id) || id <= 0 || !['ACTIVE','MAINTENANCE'].includes(status))
+      return res.status(400).json({ status: 'error', success: false, message: 'Trạng thái xe không hợp lệ.' });
+    const [result] = await pool.query('UPDATE buses SET status=? WHERE id=?', [status,id]);
+    if (!result.affectedRows) return res.status(404).json({ status: 'error', success: false, message: 'Không tìm thấy xe.' });
+    return res.json({ status: 'success', success: true, message: 'Cập nhật trạng thái xe thành công.' });
+  } catch (error) { return res.status(500).json({ status: 'error', success: false, message: 'Không thể cập nhật trạng thái xe.' }); }
+}
+
 module.exports = {
   searchTrips,
   getTripById,
@@ -421,5 +470,6 @@ module.exports = {
   createTrip,
   updateTrip,
   deleteTrip,
-  updateTripStatus
+  updateTripStatus,
+  adminGetTrips, adminUpdateTripStatus, adminGetBuses, adminUpdateBusStatus
 };

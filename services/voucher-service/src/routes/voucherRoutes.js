@@ -27,6 +27,7 @@ const roleMiddleware = require('../middlewares/roleMiddleware');
  *       200:
  *         description: "Danh sách voucher khả dụng"
  */
+router.get('/admin', authMiddleware, roleMiddleware('ADMIN'), voucherController.getAdminVouchers);
 router.get('/', voucherController.getAvailableVouchers);
 
 /**
