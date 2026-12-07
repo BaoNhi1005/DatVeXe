@@ -253,7 +253,7 @@ export default function AdminDispatchPanel({
         {[
           ["Tổng ca phân công", summary.total, "text-slate-900"],
           ["Chờ xuất bến", summary.assigned, "text-amber-600"],
-          ["Đang chạy", summary.inProgress, "text-emerald-600"],
+          ["Đang chạy", summary.inProgress, "text-[#054241]"],
           ["Sự cố / Trễ giờ", summary.delayed, "text-rose-600"],
         ].map(([label, value, tone]) => (
           <div
@@ -284,8 +284,8 @@ export default function AdminDispatchPanel({
               onClick={() => setStatusFilter(key)}
               className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
                 statusFilter === key
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "bg-[#B1D99A] text-[#601800] shadow-sm"
+                  : "bg-white text-[#601800] border border-[#DAE5C7] hover:bg-[#DAE5C7]"
               }`}
             >
               {label}
@@ -298,7 +298,7 @@ export default function AdminDispatchPanel({
             type="button"
             onClick={fetchAssignments}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DAE5C7] bg-white px-3 py-2 text-xs font-bold text-[#601800] hover:bg-[#DAE5C7] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Làm mới
@@ -309,7 +309,7 @@ export default function AdminDispatchPanel({
               setShowCreateForm((v) => !v);
               setFormMessage(null);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#B1D99A] px-3.5 py-2 text-xs font-bold text-[#601800] shadow-sm hover:bg-[#054241] hover:text-white"
           >
             <Plus className="h-3.5 w-3.5" />
             {showCreateForm ? "Đóng form" : "Phân công ca mới"}
@@ -321,15 +321,15 @@ export default function AdminDispatchPanel({
       {showCreateForm && (
         <form
           onSubmit={handleCreateAssignment}
-          className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-4"
+          className="rounded-2xl border border-[#DAE5C7] bg-white p-5 shadow-sm space-y-4"
         >
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                <Send className="h-4 w-4 text-emerald-600" />
+              <h3 className="text-base font-extrabold text-[#054241] flex items-center gap-2">
+                <Send className="h-4 w-4 text-[#054241]" />
                 Phân công tài xế & xe cho chuyến đi (Dispatch Service)
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-[#71695E] mt-0.5">
                 Ca phân công sẽ đồng bộ ngay sang Cổng Tài xế (/driver.html) của tài xế được chọn.
               </p>
             </div>
@@ -349,14 +349,14 @@ export default function AdminDispatchPanel({
 
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
+              <label className="mb-1 block text-xs font-bold text-[#601800]">
                 Chọn chuyến xe *
               </label>
               <select
                 required
                 value={form.trip_id}
                 onChange={(e) => handleSelectTrip(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#054241]"
               >
                 <option value="">-- Chọn chuyến xe --</option>
                 {trips.map((t) => (
@@ -368,7 +368,7 @@ export default function AdminDispatchPanel({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
+              <label className="mb-1 block text-xs font-bold text-[#601800]">
                 Chọn tài xế *
               </label>
               <select
@@ -377,7 +377,7 @@ export default function AdminDispatchPanel({
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, driver_id: e.target.value }))
                 }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#054241]"
               >
                 <option value="">-- Chọn tài xế --</option>
                 {drivers.map((d) => (
@@ -389,7 +389,7 @@ export default function AdminDispatchPanel({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
+              <label className="mb-1 block text-xs font-bold text-[#601800]">
                 Biển số xe *
               </label>
               <input
@@ -400,12 +400,12 @@ export default function AdminDispatchPanel({
                   setForm((prev) => ({ ...prev, bus_plate: e.target.value }))
                 }
                 placeholder="VD: 29B-999.88"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#054241]"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
+              <label className="mb-1 block text-xs font-bold text-[#601800]">
                 Tên tuyến đường *
               </label>
               <input
@@ -416,12 +416,12 @@ export default function AdminDispatchPanel({
                   setForm((prev) => ({ ...prev, route_name: e.target.value }))
                 }
                 placeholder="VD: Hà Nội → Sa Pa"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#054241]"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
+              <label className="mb-1 block text-xs font-bold text-[#601800]">
                 Ngày chạy *
               </label>
               <input
@@ -431,12 +431,12 @@ export default function AdminDispatchPanel({
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, shift_date: e.target.value }))
                 }
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#054241]"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-600">
+              <label className="mb-1 block text-xs font-bold text-[#601800]">
                 Giờ xuất bến *
               </label>
               <input
@@ -449,13 +449,13 @@ export default function AdminDispatchPanel({
                     departure_time: e.target.value,
                   }))
                 }
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#054241]"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-600">
+            <label className="mb-1 block text-xs font-bold text-[#601800]">
               Ghi chú điều hành
             </label>
             <input
@@ -465,7 +465,7 @@ export default function AdminDispatchPanel({
                 setForm((prev) => ({ ...prev, notes: e.target.value }))
               }
               placeholder="VD: Kiểm tra kỹ phanh, lốp và điều hòa trước khi xuất bến..."
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 outline-none focus:border-[#054241]"
             />
           </div>
 
@@ -473,14 +473,14 @@ export default function AdminDispatchPanel({
             <button
               type="button"
               onClick={() => setShowCreateForm(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+              className="rounded-xl border border-[#DAE5C7] bg-white px-4 py-2 text-xs font-bold text-[#601800] hover:bg-[#DAE5C7]"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+              className="rounded-xl bg-[#B1D99A] px-5 py-2 text-xs font-bold text-[#601800] shadow-sm hover:bg-[#054241] hover:text-white disabled:opacity-50"
             >
               {submitting ? "Đang lưu..." : "Xác nhận phân công"}
             </button>
@@ -557,7 +557,7 @@ export default function AdminDispatchPanel({
                       <td className="px-4 py-3.5 font-bold text-slate-700">
                         {item.bus_plate}
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">
+                      <td className="px-4 py-3.5 text-xs text-[#601800]">
                         <span className="font-bold text-slate-800">
                           {String(item.departure_time || "").slice(0, 5)}
                         </span>
@@ -580,7 +580,7 @@ export default function AdminDispatchPanel({
                             onChange={(e) =>
                               handleStatusChange(item.id, e.target.value)
                             }
-                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-700 outline-none focus:border-emerald-500 disabled:opacity-50"
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold text-slate-700 outline-none focus:border-[#054241] disabled:opacity-50"
                           >
                             <option value="ASSIGNED">Chờ xuất bến</option>
                             <option value="IN_PROGRESS">Đang chạy</option>
@@ -591,7 +591,7 @@ export default function AdminDispatchPanel({
                           <button
                             type="button"
                             onClick={() => openLogsModal(item)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-[#601800] hover:bg-[#DAE5C7]"
                             title="Xem nhật ký hành trình & sự cố"
                           >
                             <FileText className="h-3.5 w-3.5" />
@@ -655,9 +655,9 @@ export default function AdminDispatchPanel({
                           {log.event_type === "INCIDENT" ? (
                             <AlertTriangle className="h-4 w-4 text-rose-600" />
                           ) : log.event_type === "ARRIVED" ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                            <CheckCircle2 className="h-4 w-4 text-[#054241]" />
                           ) : (
-                            <MapPin className="h-4 w-4 text-emerald-600" />
+                            <MapPin className="h-4 w-4 text-[#054241]" />
                           )}
                           [{log.event_type}] {log.checkpoint_name}
                         </span>
@@ -669,7 +669,7 @@ export default function AdminDispatchPanel({
                         </span>
                       </div>
                       {log.description && (
-                        <p className="mt-1.5 text-xs text-slate-600">
+                        <p className="mt-1.5 text-xs text-[#601800]">
                           {log.description}
                         </p>
                       )}

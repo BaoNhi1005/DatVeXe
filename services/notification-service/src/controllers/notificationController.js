@@ -56,7 +56,7 @@ const sendBookingConfirmation = async (req, res) => {
     customer_name,
     customer_email,
     customer_phone = null,
-    route_name = 'Tuyến xe EcoBus',
+    route_name = 'Tuyến xe GreenC',
     departure_time = 'Theo lịch trình vé',
     bus_plate = 'Đang cập nhật',
     total_amount = 0,
@@ -86,18 +86,18 @@ const sendBookingConfirmation = async (req, res) => {
     `;
   }).join('');
 
-  const subject = `[EcoBus] Xác nhận vé điện tử #${booking_code} (${route_name})`;
+  const subject = `[GreenC] Xác nhận vé điện tử #${booking_code} (${route_name})`;
   const summaryText = `Xin chào ${customer_name}, đơn đặt vé #${booking_code} (${route_name} - ${departure_time}) gồm ${tickets.length} ghế đã được xác nhận. Tổng tiền: ${Number(total_amount).toLocaleString('vi-VN')} VNĐ.`;
 
   const htmlBody = `
     <div style="font-family:Arial,sans-serif; max-width:600px; margin:0 auto; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden;">
       <div style="background:#1d4ed8; color:white; padding:20px 24px;">
-        <h2 style="margin:0;">🚌 VÉ XE ĐIỆN TỬ ECOBUS</h2>
+        <h2 style="margin:0;">🚌 VÉ XE ĐIỆN TỬ GREENC</h2>
         <p style="margin:6px 0 0 0; opacity:0.9;">Mã đơn đặt vé: <strong>${booking_code}</strong></p>
       </div>
       <div style="padding:24px; color:#1e293b;">
         <p>Xin chào <strong>${customer_name}</strong>,</p>
-        <p>Cảm ơn bạn đã đặt vé tại EcoBus! Dưới đây là thông tin chuyến đi và mã QR dùng để lên xe:</p>
+        <p>Cảm ơn bạn đã đặt vé tại GreenC! Dưới đây là thông tin chuyến đi và mã QR dùng để lên xe:</p>
         <div style="background:#eff6ff; padding:14px; border-radius:8px; margin:16px 0;">
           <p style="margin:4px 0;"><strong>Tuyến đường:</strong> ${route_name}</p>
           <p style="margin:4px 0;"><strong>Giờ khởi hành:</strong> ${departure_time}</p>
@@ -156,7 +156,7 @@ const sendRefundNotice = async (req, res) => {
   }
 
   const formattedAmount = Number(refund_amount).toLocaleString('vi-VN');
-  const subject = `[EcoBus] Xác nhận hủy vé & hoàn tiền đơn #${booking_code}`;
+  const subject = `[GreenC] Xác nhận hủy vé & hoàn tiền đơn #${booking_code}`;
   const summaryText = `Đơn vé #${booking_code} đã được hủy thành công. Số tiền hoàn lại: ${formattedAmount} VNĐ. Lý do: ${reason}.`;
 
   const htmlBody = `
@@ -173,7 +173,7 @@ const sendRefundNotice = async (req, res) => {
           <p style="margin:4px 0;"><strong>Lý do:</strong> ${reason}</p>
           <p style="margin:4px 0;"><strong>Thời gian dự kiến nhận tiền:</strong> 1 - 3 ngày làm việc qua phương thức thanh toán ban đầu.</p>
         </div>
-        <p style="font-size:13px; color:#64748b;">Nếu có thắc mắc, vui lòng liên hệ tổng đài hỗ trợ EcoBus.</p>
+        <p style="font-size:13px; color:#64748b;">Nếu có thắc mắc, vui lòng liên hệ tổng đài hỗ trợ GreenC.</p>
       </div>
     </div>
   `;
@@ -223,7 +223,7 @@ const sendTripReminder = async (req, res) => {
     });
   }
 
-  const subject = `[EcoBus] Nhắc lịch khởi hành chuyến ${route_name} (#${booking_code})`;
+  const subject = `[GreenC] Nhắc lịch khởi hành chuyến ${route_name} (#${booking_code})`;
   const summaryText = `Nhắc nhở: Chuyến ${route_name} (${departure_time}) sắp khởi hành tại ${pickup_station}. Biển số xe: ${bus_plate}.`;
 
   const htmlBody = `
@@ -241,7 +241,7 @@ const sendTripReminder = async (req, res) => {
           <p style="margin:4px 0;"><strong>Điểm đón:</strong> ${pickup_station}</p>
           <p style="margin:4px 0;"><strong>Biển số xe:</strong> ${bus_plate}</p>
         </div>
-        <p style="font-size:13px; color:#64748b;">Chúc bạn có một chuyến đi an toàn và thoải mái cùng EcoBus!</p>
+        <p style="font-size:13px; color:#64748b;">Chúc bạn có một chuyến đi an toàn và thoải mái cùng GreenC!</p>
       </div>
     </div>
   `;

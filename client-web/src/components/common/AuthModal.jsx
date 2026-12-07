@@ -385,7 +385,7 @@ export default function AuthModal({ isOpen, onClose, onLoginSuccess }) {
                     className="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300 mt-0.5 cursor-pointer"
                   />
                   <span>
-                    Tôi đồng ý với <a href="#" className="font-semibold text-brand-700 hover:underline">Điều khoản dịch vụ</a> và <a href="#" className="font-semibold text-brand-700 hover:underline">Chính sách bảo mật</a> của EcoBus.
+                    Tôi đồng ý với <a href="#" className="font-semibold text-brand-700 hover:underline">Điều khoản dịch vụ</a> và <a href="#" className="font-semibold text-brand-700 hover:underline">Chính sách bảo mật</a> của GreenC.
                   </span>
                 </label>
               </div>

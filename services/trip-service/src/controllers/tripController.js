@@ -107,7 +107,7 @@ async function searchTrips(req, res) {
 
       return {
         id: t.id,
-        bus_name: t.bus_type === 'LIMOUSINE' ? 'Sa Pa Luxury Limousine' : 'EcoBus Express VIP',
+        bus_name: t.bus_type === 'LIMOUSINE' ? 'Sa Pa Luxury Limousine' : 'GreenC Express VIP',
         bus_type: t.bus_type,
         bus_type_name: busTypeName,
         plate_number: t.plate_number,

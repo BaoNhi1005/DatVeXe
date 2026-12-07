@@ -2,11 +2,11 @@ const pool = require('../config/db');
 
 // 0. Lấy thông tin ngân hàng & link VietQR động (chưa tạo giao dịch trong DB)
 const getBankInfoPreview = (req, res) => {
-  const { booking_code = 'ECOBUS', amount = 0 } = req.query;
+  const { booking_code = 'GREENC', amount = 0 } = req.query;
   const bankCode = process.env.BANK_CODE || 'MB';
   const bankName = process.env.BANK_NAME || 'Ngân hàng Quân Đội (MBBank)';
   const accountNumber = process.env.BANK_ACCOUNT_NUMBER || '0988776655';
-  const accountName = process.env.BANK_ACCOUNT_NAME || 'CONG TY CP XE KHACH ECOBUS';
+  const accountName = process.env.BANK_ACCOUNT_NAME || 'CONG TY CP XE KHACH GREENC';
   const transferContent = `VE XE ${booking_code}`;
   const vietQrUrl = `https://img.vietqr.io/image/${bankCode}-${accountNumber}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountName)}`;
 
@@ -80,7 +80,7 @@ const initiatePayment = async (req, res) => {
     const bankCode = process.env.BANK_CODE || 'MB';
     const bankName = process.env.BANK_NAME || 'Ngân hàng Quân Đội (MBBank)';
     const accountNumber = process.env.BANK_ACCOUNT_NUMBER || '0988776655';
-    const accountName = process.env.BANK_ACCOUNT_NAME || 'CONG TY CP XE KHACH ECOBUS';
+    const accountName = process.env.BANK_ACCOUNT_NAME || 'CONG TY CP XE KHACH GREENC';
     const transferContent = `VE XE ${booking_code}`;
     const vietQrUrl = `https://img.vietqr.io/image/${bankCode}-${accountNumber}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(transferContent)}&accountName=${encodeURIComponent(accountName)}`;
 

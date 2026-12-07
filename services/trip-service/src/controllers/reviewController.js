@@ -52,7 +52,7 @@ async function createTripReview(req, res) {
 
     // Nếu người dùng đã đăng nhập (có token) thì lấy từ req.user, ngược lại lấy từ req.body
     const userId = req.user?.id || 4; // Mặc định ID khách mẫu nếu chưa truyền token
-    const authorName = req.user?.fullName || customer_name || 'Hành khách EcoBus';
+    const authorName = req.user?.fullName || customer_name || 'Hành khách GreenC';
 
     const [result] = await pool.query(
       `INSERT INTO reviews (trip_id, user_id, customer_name, rating, comment, created_at)

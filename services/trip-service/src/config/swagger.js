@@ -8,7 +8,7 @@ const options = {
       version: '1.0.0',
       description: 'Dịch vụ Quản lý Chuyến xe, Tuyến đường, Sơ đồ ghế, Tọa độ GPS Tracking & Đánh giá chuyến đi cho Hệ thống Đặt vé xe trực tuyến (Môn học SOSD).',
       contact: {
-        name: 'Nhóm Phát triển EcoBus'
+        name: 'Nhóm Phát triển GreenC'
       }
     },
     servers: [
@@ -44,7 +44,7 @@ const options = {
           type: 'object',
           properties: {
             id: { type: 'integer', example: 1 },
-            bus_name: { type: 'string', example: 'EcoBus Express VIP' },
+            bus_name: { type: 'string', example: 'GreenC Express VIP' },
             bus_type: { type: 'string', enum: ['SLEEPER', 'LIMOUSINE', 'SEAT'], example: 'SLEEPER' },
             plate_number: { type: 'string', example: '29B-998.88' },
             origin_city: { type: 'string', example: 'Hà Nội' },

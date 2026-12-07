@@ -405,7 +405,7 @@ export default function UserProfileModal({
                 <div className="flex justify-between items-center mb-4">
                   <div className="flex items-center gap-2">
                     <Crown className="w-6 h-6 text-amber-300" />
-                    <span className="font-extrabold text-sm uppercase tracking-wider">EcoBus Loyalty Club</span>
+                    <span className="font-extrabold text-sm uppercase tracking-wider">GreenC Loyalty Club</span>
                   </div>
                   <span className="font-mono text-xs bg-white/20 px-2 py-0.5 rounded-full font-bold">
                     {points} PTS

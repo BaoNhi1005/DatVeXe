@@ -8,7 +8,7 @@ const options = {
       version: '1.0.0',
       description: 'Dịch vụ Quản lý Người dùng, Xác thực JWT & Phân quyền RBAC cho Hệ thống Đặt vé xe trực tuyến (Môn học SOSD - Service-Oriented Software Development).',
       contact: {
-        name: 'Nhóm Phát triển EcoBus'
+        name: 'Nhóm Phát triển GreenC'
       }
     },
     servers: [

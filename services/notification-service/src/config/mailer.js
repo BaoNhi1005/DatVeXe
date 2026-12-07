@@ -44,7 +44,7 @@ async function sendEmail({ to, subject, html, text }) {
   try {
     const { transporter, isEthereal: usingEthereal } = await getTransporter();
     const info = await transporter.sendMail({
-      from: process.env.SMTP_FROM || '"EcoBus Ticket" <no-reply@ecobus.vn>',
+      from: process.env.SMTP_FROM || '"GreenC Ticket" <no-reply@ecobus.vn>',
       to,
       subject,
       text: text || subject,
