@@ -23,6 +23,7 @@ import {
   X,
   PhoneCall,
   BookOpen,
+  Navigation,
 } from "lucide-react";
 import { getToken, clearToken, getProfileApi } from "../services/userApi";
 import {
@@ -35,6 +36,7 @@ import {
   getMyNotificationsApi,
 } from "../services/busApi";
 import RideCheckInModal from "./RideCheckInModal";
+import TripTrackingModal from "../components/customer/TripTrackingModal";
 
 const VIEWS = {
   notifications: { hash: "#thong-bao", label: "Thông báo cuốc xe" },
@@ -219,6 +221,7 @@ function DriverPortal({ user }) {
   const [errorMsg, setErrorMsg] = useState("");
   const [busyId, setBusyId] = useState(null);
   const [checkInRideId, setCheckInRideId] = useState(null);
+  const [mapRideId, setMapRideId] = useState(null);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   const driverCode = getDriverCode(user);
@@ -249,6 +252,18 @@ function DriverPortal({ user }) {
           const shiftDateStr = a.shift_date
             ? String(a.shift_date).slice(0, 10)
             : "";
+          let formattedEta = tripDetail?.arrivalTime || "Theo lịch trình";
+          if (tripDetail?.arrivalTime && String(tripDetail.arrivalTime).includes("T")) {
+            const etaDate = new Date(tripDetail.arrivalTime);
+            if (!Number.isNaN(etaDate.getTime())) {
+              const hh = String(etaDate.getHours()).padStart(2, "0");
+              const mm = String(etaDate.getMinutes()).padStart(2, "0");
+              const yyyy = etaDate.getFullYear();
+              const mo = String(etaDate.getMonth() + 1).padStart(2, "0");
+              const dd = String(etaDate.getDate()).padStart(2, "0");
+              formattedEta = `${hh}:${mm} (${dd}/${mo}/${yyyy})`;
+            }
+          }
 
           return {
             id: a.id,
@@ -269,7 +284,7 @@ function DriverPortal({ user }) {
             departTime: shiftDateStr
               ? `${departStr} (${shiftDateStr})`
               : departStr,
-            etaTime: tripDetail?.arrivalTime || "Theo lịch trình",
+            etaTime: formattedEta,
             status: String(a.status || "ASSIGNED").toUpperCase(),
             notes: a.notes || "",
             notifiedAt: a.updated_at || a.created_at || Date.now(),
@@ -526,6 +541,7 @@ function DriverPortal({ user }) {
     setIsNotifOpen(false);
   };
   const checkInRide = rides.find((r) => r.id === checkInRideId) || null;
+  const mapRide = rides.find((r) => r.id === mapRideId) || null;
 
   const navItems = [
     { key: "notifications", icon: Bell, count: unreadCount },
@@ -874,6 +890,7 @@ function DriverPortal({ user }) {
                 rides={activeRides}
                 busyId={busyId}
                 onOpenCheckIn={setCheckInRideId}
+                onOpenMap={setMapRideId}
                 onStartRide={handleStartRide}
                 onComplete={handleCompleteRide}
                 onAddCheckpoint={handleAddCheckpoint}
@@ -888,6 +905,23 @@ function DriverPortal({ user }) {
         ride={checkInRide}
         onClose={() => setCheckInRideId(null)}
         onCheckedIn={handlePassengerCheckedIn}
+      />
+
+      <TripTrackingModal
+        isOpen={Boolean(mapRide)}
+        onClose={() => setMapRideId(null)}
+        ticket={
+          mapRide
+            ? {
+                tripId: mapRide.tripId,
+                bookingCode: mapRide.code,
+                origin: mapRide.pickup,
+                destination: mapRide.dropoff,
+                plateNumber: mapRide.plateNumber,
+                departureTime: mapRide.departTime,
+              }
+            : null
+        }
       />
 
       {isHelpOpen && (
@@ -1335,6 +1369,7 @@ function TrackingView({
   rides,
   busyId,
   onOpenCheckIn,
+  onOpenMap,
   onStartRide,
   onComplete,
   onAddCheckpoint,
@@ -1529,6 +1564,12 @@ function TrackingView({
                     </span>
                   </p>
                   <div className="flex flex-wrap gap-2">
+                    <button
+                      onClick={() => onOpenMap(ride.id)}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-sky-200 bg-sky-50/70 text-sky-700 hover:bg-sky-100 text-xs font-bold"
+                    >
+                      <Navigation className="w-3.5 h-3.5" /> Xem bản đồ
+                    </button>
                     <button
                       onClick={() => onOpenCheckIn(ride.id)}
                       className="flex items-center gap-1.5 px-4 py-2 rounded-lg border border-brand-200 bg-brand-50/50 text-brand-700 hover:bg-brand-50 text-xs font-bold"
