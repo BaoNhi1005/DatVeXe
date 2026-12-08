@@ -167,7 +167,7 @@ for (const service of SERVICE_ROUTES) {
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    gateway: "EcoBus API Gateway",
+    gateway: "GreenC API Gateway",
     port: PORT,
     health_check_all: `http://localhost:${PORT}/health/all`,
     services: SERVICE_ROUTES.map((service) => ({

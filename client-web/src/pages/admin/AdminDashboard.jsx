@@ -27,9 +27,6 @@ import {
   Line,
   BarChart,
   Bar,
-  PieChart,
-  Pie,
-  Cell,
   CartesianGrid,
   XAxis,
   YAxis,
@@ -37,7 +34,6 @@ import {
   Legend,
 } from "recharts";
 import StatusBadge from "../../components/admin/StatusBadge";
-import StatCard from "../../components/admin/StatCard";
 import AdminDispatchPanel from "../../components/admin/AdminDispatchPanel";
 
 const initialBuses = [
@@ -69,6 +65,23 @@ const navItems = [
 ];
 
 const money = (value) => `${Number(value || 0).toLocaleString("vi-VN")} đ`;
+
+const StatCard = ({ title, value, note }) => (
+  <section className="group relative overflow-hidden rounded-2xl border border-[#DAE5C7] bg-[#F8FAFC] p-5 shadow-[0_8px_24px_rgba(39,48,43,0.04)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(39,48,43,0.08)]">
+    <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#B1D99A] via-[#B1D99A] to-[#DAE5C7]" />
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold tracking-wide text-[#71695E]">
+          {title}
+        </p>
+        <p className="mt-3 break-words text-2xl font-bold tracking-tight text-[#054241]">
+          {value}
+        </p>
+        <p className="mt-2 text-xs font-medium text-[#601800]">{note}</p>
+      </div>
+    </div>
+  </section>
+);
 
 const roleName = (role) =>
   ({
@@ -206,6 +219,7 @@ export default function AdminDashboard({
   const [dashboardData, setDashboardData] = useState(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
+  const [dashboardPeriod, setDashboardPeriod] = useState("month");
 
   // Báo cáo & thống kê từ Analytic Service
   const [analyticsOverview, setAnalyticsOverview] = useState(null);
@@ -272,26 +286,8 @@ export default function AdminDashboard({
       totalBookings: bookingMap.get(item.month) || 0,
     }));
 
-    const userData = (dashboardData?.charts?.users || []).map((item) => ({
-      role: item.role,
-      total: Number(item.total) || 0,
-    }));
-
-    const routeData = (dashboardData?.charts?.popularRoutes || []).map(
-      (item) => ({
-        route: `${item.origin} → ${item.destination}`,
-        totalBookings: Number(item.totalBookings) || 0,
-      }),
-    );
-
-    return {
-      monthlyData,
-      userData,
-      routeData,
-    };
+    return { monthlyData };
   }, [dashboardData]);
-
-  const roleColors = ["#10B981", "#6366F1", "#F59E0B"];
 
   // Lấy danh sách tài khoản từ Backend
   useEffect(() => {
@@ -583,7 +579,7 @@ export default function AdminDashboard({
         setDashboardError("");
 
         const response = await fetch(
-          "http://localhost:8000/api/analytics/admin/dashboard",
+          `http://localhost:8000/api/analytics/admin/dashboard?period=${dashboardPeriod}`,
           {
             method: "GET",
             headers: {
@@ -616,7 +612,7 @@ export default function AdminDashboard({
     fetchDashboard();
 
     return () => controller.abort();
-  }, [authToken]);
+  }, [authToken, dashboardPeriod]);
 
   // Lấy 5 đơn đặt vé gần đây
   useEffect(() => {
@@ -1495,28 +1491,34 @@ export default function AdminDashboard({
 
   const SidebarContent = () => (
     <>
-      <div className="flex h-20 items-center gap-3 border-b border-white/10 px-6">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-400 text-emerald-950">
-          <Bus className="h-6 w-6" />
+      <div className="flex min-h-24 items-center gap-4 border-b border-white/10 px-5">
+        {/* Đặt logo PNG tại client-web/public/logo.png */}
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#B1D99A] shadow-sm">
+          <img
+            src="/logo.png"
+            alt="GreenC logo"
+            className="h-full w-full object-contain p-1"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
         </div>
 
         <div>
-          <p className="text-lg font-black tracking-tight text-white">EcoBus</p>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-300">
+          <p className="text-lg font-black tracking-tight text-white">GreenC</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#DAE5C7]">
             Admin Console
           </p>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-7 [scrollbar-width:thin] [scrollbar-color:#475569_#020617]">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-7 [scrollbar-width:thin] [scrollbar-color:#B1D99A_#054241]">
         <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
           Quản lý hệ thống
         </p>
 
         <nav className="space-y-1">
           {navItems.map((item) => {
-            const Icon = item.icon;
-
             return (
               <button
                 key={item.id}
@@ -1527,12 +1529,11 @@ export default function AdminDashboard({
                 }}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${
                   active === item.id
-                    ? "bg-emerald-500 text-emerald-950 shadow-lg shadow-emerald-950/20"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-[#B1D99A] text-[#601800] shadow-lg shadow-black/10"
+                    : "text-slate-300 hover:bg-[#B1D99A]/15 hover:text-white"
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
+                <span className="pl-1">{item.label}</span>
               </button>
             );
           })}
@@ -1549,10 +1550,9 @@ export default function AdminDashboard({
               setQuery("");
               setMobileOpen(false);
             }}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${active === "reviews" ? "bg-emerald-500 text-emerald-950 shadow-lg shadow-emerald-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${active === "reviews" ? "bg-[#B1D99A] text-[#601800] shadow-lg shadow-black/10" : "text-slate-300 hover:bg-[#B1D99A]/15 hover:text-white"}`}
           >
-            <Star className="h-4 w-4" />
-            Đánh giá khách hàng
+            <span className="pl-1">Đánh giá khách hàng</span>
           </button>
           <button
             type="button"
@@ -1561,9 +1561,9 @@ export default function AdminDashboard({
               setQuery("");
               setMobileOpen(false);
             }}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${active === "vouchers" ? "bg-emerald-500 text-emerald-950 shadow-lg shadow-emerald-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${active === "vouchers" ? "bg-[#B1D99A] text-[#601800] shadow-lg shadow-black/10" : "text-slate-300 hover:bg-[#B1D99A]/15 hover:text-white"}`}
           >
-            <Ticket className="h-4 w-4" /> Tạo voucher
+            <span className="pl-1">Tạo voucher</span>
           </button>
           <button
             type="button"
@@ -1572,16 +1572,16 @@ export default function AdminDashboard({
               setQuery("");
               setMobileOpen(false);
             }}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${active === "analytics" ? "bg-emerald-500 text-emerald-950 shadow-lg shadow-emerald-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white"}`}
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${active === "analytics" ? "bg-[#B1D99A] text-[#601800] shadow-lg shadow-black/10" : "text-slate-300 hover:bg-[#B1D99A]/15 hover:text-white"}`}
           >
-            <TrendingUp className="h-4 w-4" /> Báo cáo & thống kê
+            <span className="pl-1">Báo cáo & thống kê</span>
           </button>
         </nav>
       </div>
 
       <div className="mt-auto border-t border-white/10 p-4">
         <div className="mb-4 flex items-center gap-3 rounded-xl bg-white/5 p-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-400 font-black text-emerald-950">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#DAE5C7] font-black text-[#054241]">
             {(user?.fullName || "A").charAt(0)}
           </div>
 
@@ -1597,7 +1597,7 @@ export default function AdminDashboard({
           <button
             type="button"
             onClick={onSwitchToUserView}
-            className="mb-1.5 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 transition"
+            className="mb-1.5 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#DAE5C7] hover:bg-[#B1D99A]/30 hover:text-white transition"
           >
             <ArrowUpRight className="h-4 w-4" />
             Giao diện khách hàng
@@ -1626,7 +1626,7 @@ export default function AdminDashboard({
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800">
+    <div className="min-h-screen bg-[#F4F3EE] text-[#054241]">
       {mobileOpen && (
         <button
           aria-label="Đóng menu"
@@ -1636,7 +1636,7 @@ export default function AdminDashboard({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden bg-slate-950 transition-transform lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col overflow-hidden bg-[#054241] transition-transform lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -1644,7 +1644,7 @@ export default function AdminDashboard({
       </aside>
 
       <div className="min-h-screen lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur md:px-8">
+        <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b border-[#DAE5C7] bg-[#F8FAFC]/95 px-4 backdrop-blur md:px-8">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
@@ -1655,7 +1655,7 @@ export default function AdminDashboard({
 
             <div>
               <p className="text-xs font-semibold text-slate-400">
-                EcoBus / Quản trị
+                GreenC / Quản trị
               </p>
               <h1 className="text-xl font-black text-slate-900">{section}</h1>
             </div>
@@ -1705,7 +1705,7 @@ export default function AdminDashboard({
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl p-4 md:p-8">
+        <main className="admin-theme-content mx-auto max-w-7xl p-4 md:p-8">
           {active !== "overview" && (
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -1713,7 +1713,7 @@ export default function AdminDashboard({
 
                 <p className="text-sm text-slate-500">
                   Theo dõi và quản lý dữ liệu {section.toLowerCase()} của
-                  EcoBus.
+                  GreenC.
                 </p>
               </div>
 
@@ -1726,7 +1726,7 @@ export default function AdminDashboard({
                       setCreatedDriverCredentials(null);
                       setDriverFormError("");
                     }}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-emerald-700"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#B1D99A] px-4 py-2.5 text-sm font-bold text-[#601800] shadow-sm hover:bg-[#054241] hover:text-white"
                   >
                     <Users className="h-4 w-4" /> + Tạo tài xế
                   </button>
@@ -1741,7 +1741,7 @@ export default function AdminDashboard({
                       if (active === "reviews") setReviewPage(1);
                     }}
                     placeholder="Tìm kiếm..."
-                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#B1D99A] focus:ring-2 focus:ring-[#DAE5C7]/30"
                   />
                 </div>
               </div>
@@ -1752,20 +1752,20 @@ export default function AdminDashboard({
             <>
               <div className="mb-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
                 <div>
-                  <p className="text-sm font-medium text-slate-500">
+                  <p className="text-sm font-medium text-[#71695E]">
                     Xin chào, {user?.fullName || "Quản trị viên"} 👋
                   </p>
 
-                  <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-900">
+                  <h2 className="mt-1 text-2xl font-black tracking-tight text-[#054241]">
                     Tổng quan hệ thống
                   </h2>
 
-                  <p className="mt-1 text-sm text-slate-500">
+                  <p className="mt-1 text-sm text-[#71695E]">
                     Tình hình hoạt động của nền tảng đặt vé xe.
                   </p>
                 </div>
 
-                <div className="inline-flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600">
+                <div className="inline-flex items-center gap-2 self-start rounded-xl border border-[#DAE5C7] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#054241]">
                   <CalendarDays className="h-4 w-4" />
                   {new Date().toLocaleDateString("vi-VN", {
                     month: "long",
@@ -1800,7 +1800,6 @@ export default function AdminDashboard({
                         ? "Không thể tải dữ liệu"
                         : `${overview?.totalDrivers ?? 0} tài xế`
                   }
-                  icon={Users}
                 />
 
                 <StatCard
@@ -1819,7 +1818,6 @@ export default function AdminDashboard({
                         ? "Không thể tải dữ liệu"
                         : `${overview?.scheduledTrips ?? 0} chuyến đã lên lịch`
                   }
-                  icon={Bus}
                 />
 
                 <StatCard
@@ -1838,7 +1836,6 @@ export default function AdminDashboard({
                         ? "Không thể tải dữ liệu"
                         : `${overview?.confirmedBookings ?? 0} đơn đã xác nhận`
                   }
-                  icon={Ticket}
                 />
 
                 <StatCard
@@ -1857,43 +1854,56 @@ export default function AdminDashboard({
                         ? "Không thể tải dữ liệu"
                         : `${overview?.successfulPayments ?? 0} giao dịch thành công`
                   }
-                  icon={Wallet}
                 />
 
-                {/* BIỂU ĐỒ THỐNG KÊ */}
-                <div className="col-span-full mt-6 space-y-5">
+                {/* BIỂU ĐỒ THỐNG KÊ - chỉ giữ hai chỉ số chính */}
+                <div className="col-span-full mt-6 grid grid-cols-1 gap-5 xl:grid-cols-2">
                   {dashboardLoading ? (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500">
+                    <div className="col-span-full rounded-2xl border border-[#DAE5C7] bg-[#F8FAFC] p-8 text-center text-[#601800]">
                       Đang tải dữ liệu biểu đồ...
                     </div>
                   ) : dashboardError ? (
-                    <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center text-red-600">
+                    <div className="col-span-full rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-rose-700">
                       Không thể tải dữ liệu biểu đồ.
                     </div>
                   ) : (
                     <>
-                      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <section className="rounded-2xl border border-[#DAE5C7] bg-[#F8FAFC] p-5 shadow-[0_8px_24px_rgba(39,48,43,0.04)]">
                         <div className="mb-5">
-                          <h3 className="text-lg font-bold text-slate-900">
+                          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#601800]">
+                            Hiệu quả kinh doanh
+                          </p>
+                          <h3 className="mt-1 text-lg font-bold tracking-tight text-[#054241]">
                             Doanh thu 6 tháng gần nhất
                           </h3>
-                          <p className="mt-1 text-sm text-slate-500">
-                            Thống kê doanh thu từ các giao dịch thành công
+                          <p className="mt-1 text-sm text-[#71695E]">
+                            Thống kê từ các giao dịch thanh toán thành công
                           </p>
                         </div>
-
                         <div className="h-72 w-full">
                           <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={chartData.monthlyData}>
+                            <LineChart
+                              data={chartData.monthlyData}
+                              margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
+                            >
                               <CartesianGrid
-                                strokeDasharray="3 3"
+                                stroke="#DCE7ED"
+                                strokeDasharray="3 5"
                                 vertical={false}
                               />
-                              <XAxis dataKey="label" />
+                              <XAxis
+                                dataKey="label"
+                                tick={{ fill: "#71695E", fontSize: 12 }}
+                                axisLine={false}
+                                tickLine={false}
+                              />
                               <YAxis
+                                tick={{ fill: "#71695E", fontSize: 11 }}
                                 tickFormatter={(value) =>
                                   `${(value / 1000000).toFixed(1)}tr`
                                 }
+                                axisLine={false}
+                                tickLine={false}
                               />
                               <Tooltip
                                 formatter={(value) => [
@@ -1903,192 +1913,106 @@ export default function AdminDashboard({
                                 labelFormatter={(label) =>
                                   `Tháng ${label.replace("T", "")}`
                                 }
+                                contentStyle={{
+                                  borderRadius: 12,
+                                  border: "1px solid #DAE5C7",
+                                  background: "#F8FAFC",
+                                }}
                               />
                               <Line
                                 type="monotone"
                                 dataKey="revenue"
                                 name="Doanh thu"
-                                stroke="#10B981"
+                                stroke="#B1D99A"
                                 strokeWidth={3}
-                                dot={{ r: 5 }}
-                                activeDot={{ r: 7 }}
+                                dot={{ r: 4, fill: "#B1D99A", strokeWidth: 0 }}
+                                activeDot={{ r: 6, fill: "#B1D99A" }}
                               />
                             </LineChart>
                           </ResponsiveContainer>
                         </div>
-                      </div>
+                      </section>
 
-                      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                          <div className="mb-5">
-                            <h3 className="text-lg font-bold text-slate-900">
-                              Số lượng đặt vé
-                            </h3>
-                            <p className="mt-1 text-sm text-slate-500">
-                              Số đơn đặt vé trong 6 tháng gần nhất
-                            </p>
-                          </div>
-
-                          <div className="h-72 w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                              <BarChart data={chartData.monthlyData}>
-                                <CartesianGrid
-                                  strokeDasharray="3 3"
-                                  vertical={false}
-                                />
-                                <XAxis dataKey="label" />
-                                <YAxis allowDecimals={false} />
-                                <Tooltip
-                                  formatter={(value) => [
-                                    `${value} đơn`,
-                                    "Số lượng đặt vé",
-                                  ]}
-                                  labelFormatter={(label) =>
-                                    `Tháng ${label.replace("T", "")}`
-                                  }
-                                />
-                                <Bar
-                                  dataKey="totalBookings"
-                                  name="Số đơn"
-                                  fill="#6366F1"
-                                  radius={[6, 6, 0, 0]}
-                                />
-                              </BarChart>
-                            </ResponsiveContainer>
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                          <div className="mb-5">
-                            <h3 className="text-lg font-bold text-slate-900">
-                              Phân bổ tài khoản
-                            </h3>
-                            <p className="mt-1 text-sm text-slate-500">
-                              Tỷ lệ tài khoản theo vai trò
-                            </p>
-                          </div>
-
-                          <div className="h-72 w-full">
-                            {chartData.userData.length > 0 ? (
-                              <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                  <Pie
-                                    data={chartData.userData}
-                                    dataKey="total"
-                                    nameKey="role"
-                                    cx="50%"
-                                    cy="45%"
-                                    outerRadius={90}
-                                    label={({ role, percent }) =>
-                                      `${role} ${(percent * 100).toFixed(0)}%`
-                                    }
-                                  >
-                                    {chartData.userData.map((entry, index) => (
-                                      <Cell
-                                        key={`role-${entry.role}`}
-                                        fill={
-                                          roleColors[index % roleColors.length]
-                                        }
-                                      />
-                                    ))}
-                                  </Pie>
-                                  <Tooltip
-                                    formatter={(value) => [
-                                      `${value} tài khoản`,
-                                      "Số lượng",
-                                    ]}
-                                  />
-                                  <Legend />
-                                </PieChart>
-                              </ResponsiveContainer>
-                            ) : (
-                              <div className="flex h-full items-center justify-center text-sm text-slate-400">
-                                Chưa có dữ liệu tài khoản
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <section className="rounded-2xl border border-[#DAE5C7] bg-[#F8FAFC] p-5 shadow-[0_8px_24px_rgba(39,48,43,0.04)]">
                         <div className="mb-5">
-                          <h3 className="text-lg font-bold text-slate-900">
-                            Tuyến xe phổ biến
+                          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#601800]">
+                            Hoạt động đặt chỗ
+                          </p>
+                          <h3 className="mt-1 text-lg font-bold tracking-tight text-[#054241]">
+                            Số lượng đặt vé
                           </h3>
-                          <p className="mt-1 text-sm text-slate-500">
-                            Top 5 tuyến có số lượt đặt vé cao nhất
+                          <p className="mt-1 text-sm text-[#71695E]">
+                            Số đơn đặt vé trong 6 tháng gần nhất
                           </p>
                         </div>
-
-                        {chartData.routeData.length > 0 ? (
-                          <div
-                            className="w-full"
-                            style={{
-                              height: Math.max(
-                                260,
-                                chartData.routeData.length * 65,
-                              ),
-                            }}
-                          >
-                            <ResponsiveContainer width="100%" height="100%">
-                              <BarChart
-                                data={chartData.routeData}
-                                layout="vertical"
-                                margin={{ left: 15, right: 30 }}
-                              >
-                                <CartesianGrid
-                                  strokeDasharray="3 3"
-                                  horizontal={false}
-                                />
-                                <XAxis type="number" allowDecimals={false} />
-                                <YAxis
-                                  type="category"
-                                  dataKey="route"
-                                  width={220}
-                                  tick={{ fontSize: 12 }}
-                                />
-                                <Tooltip
-                                  formatter={(value) => [
-                                    `${value} lượt`,
-                                    "Số lượt đặt vé",
-                                  ]}
-                                />
-                                <Bar
-                                  dataKey="totalBookings"
-                                  name="Lượt đặt vé"
-                                  fill="#F59E0B"
-                                  radius={[0, 6, 6, 0]}
-                                  barSize={28}
-                                />
-                              </BarChart>
-                            </ResponsiveContainer>
-                          </div>
-                        ) : (
-                          <div className="py-12 text-center text-sm text-slate-400">
-                            Chưa có dữ liệu tuyến xe
-                          </div>
-                        )}
-                      </div>
+                        <div className="h-72 w-full">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart
+                              data={chartData.monthlyData}
+                              margin={{ top: 8, right: 12, left: 4, bottom: 4 }}
+                            >
+                              <CartesianGrid
+                                stroke="#DCE7ED"
+                                strokeDasharray="3 5"
+                                vertical={false}
+                              />
+                              <XAxis
+                                dataKey="label"
+                                tick={{ fill: "#71695E", fontSize: 12 }}
+                                axisLine={false}
+                                tickLine={false}
+                              />
+                              <YAxis
+                                allowDecimals={false}
+                                tick={{ fill: "#71695E", fontSize: 11 }}
+                                axisLine={false}
+                                tickLine={false}
+                              />
+                              <Tooltip
+                                formatter={(value) => [
+                                  `${value} đơn`,
+                                  "Số lượng đặt vé",
+                                ]}
+                                labelFormatter={(label) =>
+                                  `Tháng ${label.replace("T", "")}`
+                                }
+                                contentStyle={{
+                                  borderRadius: 12,
+                                  border: "1px solid #DAE5C7",
+                                  background: "#F8FAFC",
+                                }}
+                              />
+                              <Bar
+                                dataKey="totalBookings"
+                                name="Số đơn"
+                                fill="#DAE5C7"
+                                radius={[7, 7, 0, 0]}
+                                maxBarSize={48}
+                              />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </section>
                     </>
                   )}
                 </div>
               </div>
 
               <div className="mt-7 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <section className="rounded-2xl border border-[#DAE5C7] bg-[#F8FAFC] p-5 shadow-[0_8px_24px_rgba(39,48,43,0.04)]">
                   <div className="mb-5 flex items-center justify-between">
                     <div>
-                      <h3 className="font-black text-slate-900">
+                      <h3 className="font-black text-[#054241]">
                         Đơn đặt vé gần đây
                       </h3>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-[#71695E]">
                         5 đơn đặt vé mới nhất từ cơ sở dữ liệu
                       </p>
                     </div>
 
                     <button
                       onClick={() => setActive("bookings")}
-                      className="text-xs font-bold text-emerald-700 hover:text-emerald-800"
+                      className="text-xs font-bold text-[#601800] hover:text-[#601800]"
                     >
                       Xem tất cả <ArrowUpRight className="inline h-3.5 w-3.5" />
                     </button>
@@ -2139,10 +2063,10 @@ export default function AdminDashboard({
                               key={b.id}
                               className="border-t border-slate-100"
                             >
-                              <td className="py-3 font-bold text-slate-800">
+                              <td className="py-3 font-bold text-[#054241]">
                                 {b.bookingCode || b.code}
                               </td>
-                              <td className="py-3 text-slate-600">
+                              <td className="py-3 text-[#054241]">
                                 {b.customerName || b.customer}
                               </td>
                               <td className="py-3 font-bold">
@@ -2159,13 +2083,29 @@ export default function AdminDashboard({
                   </div>
                 </section>
 
-                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <h3 className="font-black text-slate-900">
-                    Tình trạng hệ thống
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Tổng hợp nhanh từ cơ sở dữ liệu
-                  </p>
+                <section className="rounded-2xl border border-[#DAE5C7] bg-[#F8FAFC] p-5 shadow-[0_8px_24px_rgba(39,48,43,0.04)]">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-black text-[#054241]">
+                        Tình hình vận hành
+                      </h3>
+                      <p className="mt-1 text-xs text-[#71695E]">
+                        Số liệu vận hành theo kỳ được chọn
+                      </p>
+                    </div>
+
+                    <select
+                      value={dashboardPeriod}
+                      onChange={(event) =>
+                        setDashboardPeriod(event.target.value)
+                      }
+                      className="rounded-lg border border-[#DAE5C7] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#601800] outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+                      aria-label="Chọn kỳ thống kê vận hành"
+                    >
+                      <option value="month">Tháng này</option>
+                      <option value="quarter">Quý này</option>
+                    </select>
+                  </div>
 
                   <div className="mt-5 space-y-4">
                     {[
@@ -2173,27 +2113,27 @@ export default function AdminDashboard({
                         label: "Tài xế đang hoạt động",
                         value: overview?.activeDrivers ?? 0,
                         total: overview?.totalDrivers ?? 0,
-                        color: "bg-emerald-500",
+                        color: "bg-[#B1D99A]",
                       },
                       {
                         label: "Chuyến đã lên lịch",
                         value: overview?.scheduledTrips ?? 0,
                         total: overview?.totalTrips ?? 0,
-                        color: "bg-blue-500",
+                        color: "bg-[#B1D99A]",
                       },
                       {
                         label: "Đơn đã xác nhận",
                         value: overview?.confirmedBookings ?? 0,
                         total: overview?.totalBookings ?? 0,
-                        color: "bg-violet-500",
+                        color: "bg-[#DAE5C7]",
                       },
                     ].map((item) => (
                       <div key={item.label}>
                         <div className="mb-2 flex justify-between text-xs">
-                          <span className="font-semibold text-slate-600">
+                          <span className="font-semibold text-[#054241]">
                             {item.label}
                           </span>
-                          <span className="font-bold text-slate-900">
+                          <span className="font-bold text-[#054241]">
                             {dashboardLoading
                               ? "Đang tải..."
                               : dashboardError
@@ -2202,7 +2142,7 @@ export default function AdminDashboard({
                           </span>
                         </div>
 
-                        <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div className="h-2 overflow-hidden rounded-full bg-[#DAE5C7]">
                           <div
                             className={`h-full rounded-full ${item.color}`}
                             style={{
@@ -2251,8 +2191,8 @@ export default function AdminDashboard({
                     onClick={() => setUserRoleFilter(tab.id)}
                     className={`rounded-xl px-4 py-2.5 text-sm font-bold transition ${
                       userRoleFilter === tab.id
-                        ? "bg-emerald-500 text-emerald-950 shadow-sm"
-                        : "border border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
+                        ? "bg-[#B1D99A] text-[#601800] shadow-sm"
+                        : "border border-slate-200 bg-white text-slate-600 hover:border-[#DAE5C7] hover:text-[#601800]"
                     }`}
                   >
                     {tab.label}
@@ -2410,7 +2350,7 @@ export default function AdminDashboard({
                     </div>
                     {createdDriverCredentials ? (
                       <div className="space-y-4">
-                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+                        <div className="rounded-xl border border-[#DAE5C7] bg-[#DAE5C7] p-4 text-sm text-[#601800]">
                           Tài khoản đã được tạo. Hãy sao chép và gửi thông tin
                           này cho tài xế qua kênh riêng an toàn. Mật khẩu chỉ
                           hiển thị trong lần này.
@@ -2458,7 +2398,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                               setShowCreateDriver(false);
                               setCreatedDriverCredentials(null);
                             }}
-                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+                            className="rounded-xl bg-[#B1D99A] px-4 py-2.5 text-sm font-bold text-[#601800] hover:bg-[#054241] hover:text-white"
                           >
                             Hoàn tất
                           </button>
@@ -2496,7 +2436,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                                   }))
                                 }
                                 placeholder={placeholder}
-                                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#B1D99A] focus:ring-2 focus:ring-[#DAE5C7]/30"
                               />
                             </label>
                           ))}
@@ -2515,7 +2455,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                                   experience_years: e.target.value,
                                 }))
                               }
-                              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-[#B1D99A] focus:ring-2 focus:ring-[#DAE5C7]/30"
                             />
                           </label>
                         </div>
@@ -2540,7 +2480,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                           <button
                             type="submit"
                             disabled={creatingDriver}
-                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                            className="rounded-xl bg-[#B1D99A] px-4 py-2.5 text-sm font-bold text-[#601800] hover:bg-[#054241] hover:text-white disabled:opacity-50"
                           >
                             {creatingDriver ? "Đang tạo..." : "Tạo tài khoản"}
                           </button>
@@ -2883,7 +2823,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                 <button
                   type="button"
                   onClick={() => setNotificationRefresh((value) => value + 1)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-[#DAE5C7] hover:text-[#601800]"
                 >
                   Làm mới
                 </button>
@@ -3033,7 +2973,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                         key={value}
                         type="button"
                         onClick={() => setAnalyticsRange(value)}
-                        className={`rounded-lg px-3 py-2 text-xs font-bold ${analyticsRange === value ? "bg-white text-emerald-700 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
+                        className={`rounded-lg px-3 py-2 text-xs font-bold ${analyticsRange === value ? "bg-[#B1D99A] text-[#601800] shadow-sm" : "text-slate-500 hover:text-slate-800"}`}
                       >
                         {label}
                       </button>
@@ -3352,7 +3292,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="rounded-2xl border border-[#DAE5C7] bg-[#F8FAFC] p-5 shadow-[0_8px_24px_rgba(39,48,43,0.04)]">
                 <div className="mb-4 flex items-center justify-between">
                   <h3 className="font-bold text-slate-900">Phân bố đánh giá</h3>
                   <span className="text-xs text-slate-500">
@@ -3409,7 +3349,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                         setReviewRatingFilter(item.value);
                         setReviewPage(1);
                       }}
-                      className={`rounded-lg px-3 py-2 text-xs font-bold ${reviewRatingFilter === item.value ? "bg-emerald-500 text-emerald-950" : "border border-slate-200 bg-white text-slate-600 hover:border-emerald-300"}`}
+                      className={`rounded-lg px-3 py-2 text-xs font-bold ${reviewRatingFilter === item.value ? "bg-[#B1D99A] text-[#601800]" : "border border-slate-200 bg-white text-slate-600 hover:border-[#DAE5C7]"}`}
                     >
                       {item.label}
                     </button>
@@ -3418,7 +3358,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                 <button
                   type="button"
                   onClick={() => setReviewRefresh((value) => value + 1)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-emerald-300 hover:text-emerald-700"
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-[#DAE5C7] hover:text-[#601800]"
                 >
                   Làm mới
                 </button>
@@ -3595,7 +3535,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                     <button
                       key={v}
                       onClick={() => setVoucherStatusFilter(v)}
-                      className={`rounded-lg px-3 py-2 text-xs font-bold ${voucherStatusFilter === v ? "bg-emerald-500 text-emerald-950" : "border border-slate-200 bg-white text-slate-600"}`}
+                      className={`rounded-lg px-3 py-2 text-xs font-bold ${voucherStatusFilter === v ? "bg-[#B1D99A] text-[#601800]" : "border border-slate-200 bg-white text-slate-600"}`}
                     >
                       {l}
                     </button>
@@ -3615,7 +3555,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                       setShowVoucherRouteOptions(false);
                       setShowCreateVoucher(true);
                     }}
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white"
+                    className="rounded-lg bg-[#B1D99A] px-4 py-2 text-xs font-bold text-[#601800] hover:bg-[#054241] hover:text-white"
                   >
                     + Tạo voucher
                   </button>
@@ -3876,7 +3816,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                                       setVoucherRouteSearch("");
                                       setShowVoucherRouteOptions(false);
                                     }}
-                                    className="w-full px-3 py-2.5 text-left text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+                                    className="w-full px-3 py-2.5 text-left text-sm font-semibold text-[#601800] hover:bg-[#DAE5C7]"
                                   >
                                     Tất cả tuyến xe
                                   </button>
@@ -3899,7 +3839,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                                           setShowVoucherRouteOptions(false);
                                           setVoucherFormError("");
                                         }}
-                                        className={`w-full px-3 py-2.5 text-left text-sm font-normal hover:bg-emerald-50 ${voucherForm.route_filter === route ? "bg-emerald-50 font-semibold text-emerald-700" : "text-slate-700"}`}
+                                        className={`w-full px-3 py-2.5 text-left text-sm font-normal hover:bg-[#DAE5C7] ${voucherForm.route_filter === route ? "bg-[#DAE5C7] font-semibold text-[#601800]" : "text-slate-700"}`}
                                       >
                                         {route}
                                       </button>
@@ -4026,7 +3966,7 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                         </button>
                         <button
                           disabled={creatingVoucher}
-                          className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+                          className="rounded-xl bg-[#B1D99A] px-4 py-2.5 text-sm font-bold text-[#601800] hover:bg-[#054241] hover:text-white disabled:opacity-50"
                         >
                           {creatingVoucher ? "Đang tạo…" : "Tạo voucher"}
                         </button>
@@ -4047,7 +3987,6 @@ Mật khẩu tạm: ${createdDriverCredentials.temporary_password}`)
                   title="Tổng số xe"
                   value={busesLoading ? "..." : buses.length}
                   note="Xe trong hệ thống"
-                  icon={Bus}
                 />
 
                 <StatCard

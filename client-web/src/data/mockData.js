@@ -50,7 +50,7 @@ export const POPULAR_ROUTES = [
 export const MOCK_TRIPS = [
   {
     id: 1,
-    busName: "EcoBus Express VIP",
+    busName: "GreenC Express VIP",
     plateNumber: "29B-998.88",
     busType: "SLEEPER", // Giường nằm 2 tầng
     busTypeName: "Giường nằm 20 chỗ (VIP Cabin)",
@@ -91,7 +91,7 @@ export const MOCK_TRIPS = [
   },
   {
     id: 3,
-    busName: "EcoBus Đêm Hoàng Hôn",
+    busName: "GreenC Đêm Hoàng Hôn",
     plateNumber: "29B-551.99",
     busType: "SLEEPER",
     busTypeName: "Giường nằm 20 chỗ (VIP Cabin)",

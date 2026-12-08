@@ -1,151 +1,163 @@
-import React from 'react';
-import { Bus, BusFront, Ticket, ShieldCheck, UserCheck, PhoneCall, LogOut, ScanLine, User } from 'lucide-react';
+import React from "react";
+import {
+  BusFront,
+  Ticket,
+  ShieldCheck,
+  UserCheck,
+  LogOut,
+  ScanLine,
+} from "lucide-react";
 
-export default function Navbar({ 
-  currentUser, 
-  onReset, 
-  onOpenAuth, 
-  onLogout, 
-  onOpenMyTickets, 
+export default function Navbar({
+  currentUser,
+  onReset,
+  onOpenAuth,
+  onLogout,
+  onOpenMyTickets,
   onOpenProfile,
   onOpenDriverMode,
-  onOpenAdminMode
+  onOpenAdminMode,
 }) {
+  const navText = "text-[#B1D99A] hover:text-white transition-colors";
+
   return (
-    <header className="sticky top-0 z-50 bg-brand-900/95 backdrop-blur-md text-white shadow-lg border-b border-brand-800">
+    <header className="sticky top-0 z-50 bg-[#054241]/95 backdrop-blur-md text-white shadow-lg border-b border-[#0B5552]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          
+        <div className="flex items-center justify-between min-h-16 py-2 gap-4">
           {/* Logo */}
-          <div 
+          <button
+            type="button"
             onClick={onReset}
-            className="flex items-center gap-3 cursor-pointer group transition-all"
+            className="flex items-center gap-3 shrink-0 cursor-pointer group"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-500 to-emerald-300 flex items-center justify-center text-brand-950 font-bold shadow-md shadow-brand-500/20 group-hover:scale-105 transition-transform">
-              <Bus className="w-6 h-6 text-brand-950" />
+            <div className="w-11 h-11 shrink-0 flex items-center justify-center rounded-xl bg-[#B1D99A] p-1 shadow-md group-hover:scale-105 transition-transform">
+              <img
+                src="/logo.png"
+                alt="GreenC"
+                className="w-full h-full object-contain"
+              />
             </div>
-            <div>
-              <span className="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-brand-100 to-brand-300 bg-clip-text text-transparent">
-                EcoBus
+
+            <div className="text-left">
+              <span className="block text-xl font-extrabold tracking-tight text-white leading-tight">
+                GreenC
               </span>
-              <span className="block text-[10px] text-brand-300 font-medium tracking-wider uppercase">
+              <span className="block text-[10px] text-[#DAE5C7] font-medium tracking-wider uppercase whitespace-nowrap">
                 Hệ thống đặt xe xanh
               </span>
             </div>
-          </div>
+          </button>
 
           {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium">
-            <button 
-              onClick={onReset}
-              className="text-brand-100 hover:text-white transition-colors"
-            >
+          <nav className="hidden md:flex items-center gap-5 lg:gap-6 text-sm font-semibold whitespace-nowrap">
+            <button type="button" onClick={onReset} className={navText}>
               Trang chủ
             </button>
-            <a href="#popular-routes" className="text-brand-200 hover:text-white transition-colors">
+
+            <a href="#popular-routes" className={navText}>
               Tuyến phổ biến
             </a>
 
-            {/* Menu "Vé của tôi" */}
-            <button 
+            <button
+              type="button"
               onClick={onOpenMyTickets}
-              className="flex items-center gap-1.5 text-brand-200 hover:text-white transition-colors font-semibold"
+              className={`flex items-center gap-1.5 ${navText}`}
             >
-              <Ticket className="w-4 h-4 text-brand-400" />
+              <Ticket className="w-4 h-4" />
               Vé của tôi
             </button>
 
-            {/* Nếu là Tài xế ➔ Link sang Cổng tài xế (driver.html) + menu Chế độ tài xế soát vé (API thật) */}
             {currentUser?.role === "DRIVER" && (
               <>
                 <a
                   href="/driver.html"
-                  className="flex items-center gap-1.5 text-brand-200 hover:text-white transition-colors font-semibold"
+                  className={`flex items-center gap-1.5 ${navText}`}
                 >
-                  <BusFront className="w-4 h-4 text-brand-400" />
+                  <BusFront className="w-4 h-4" />
                   Cổng tài xế
                 </a>
+
                 <button
+                  type="button"
                   onClick={onOpenDriverMode}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 hover:bg-amber-500/30 transition-all font-bold text-xs"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#B1D99A] text-[#601800] hover:bg-[#DAE5C7] transition-all font-bold text-xs"
                 >
-                  <ScanLine className="w-3.5 h-3.5 text-amber-400" />
+                  <ScanLine className="w-3.5 h-3.5" />
                   Chế độ Tài xế (Soát vé)
                 </button>
               </>
             )}
 
-            {/* Nếu là Quản trị viên (Admin) ➔ Hiện menu Cổng Quản Trị */}
             {currentUser?.role === "ADMIN" && (
               <button
+                type="button"
                 onClick={onOpenAdminMode}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 hover:bg-indigo-500/30 transition-all font-bold text-xs"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#B1D99A] text-[#601800] hover:bg-[#DAE5C7] transition-all font-bold text-xs"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+                <ShieldCheck className="w-3.5 h-3.5" />
                 Cổng Quản Trị (Admin)
               </button>
             )}
           </nav>
 
           {/* Right Action Buttons */}
-          <div className="flex items-center gap-3">
-            
+          <div className="flex items-center gap-3 shrink-0">
             {currentUser ? (
-              /* Đã đăng nhập: Hiện Avatar + Tên + Đăng xuất */
-              <div className="flex items-center gap-3">
-                <div 
+              <div className="flex items-center gap-2 sm:gap-3">
+                <button
+                  type="button"
                   onClick={onOpenProfile}
-                  className="flex items-center gap-2 cursor-pointer bg-brand-800/80 hover:bg-brand-800 px-3 py-1.5 rounded-xl border border-brand-700/60 transition-all hover:scale-105"
+                  className="flex items-center gap-2 cursor-pointer bg-[#003D3B] hover:bg-[#0B5552] px-2 sm:px-3 py-1.5 rounded-xl border border-[#B1D99A]/30 transition-all"
                   title="Xem hồ sơ & Cài đặt tài khoản"
                 >
-                  <div className="w-7 h-7 rounded-full bg-brand-500 text-brand-950 font-black flex items-center justify-center text-xs">
-                    {currentUser.fullName.charAt(0)}
+                  <div className="w-7 h-7 rounded-full bg-[#B1D99A] text-[#601800] font-black flex items-center justify-center text-xs shrink-0">
+                    {currentUser.fullName?.charAt(0) || "U"}
                   </div>
+
                   <div className="text-left hidden sm:block">
-                    <span className="text-xs font-bold block leading-tight text-white">{currentUser.fullName}</span>
+                    <span className="text-xs font-bold block leading-tight text-white">
+                      {currentUser.fullName}
+                    </span>
+
                     {currentUser.role === "ADMIN" ? (
-                      <span className="text-[10px] text-indigo-300 uppercase font-semibold flex items-center gap-1">
+                      <span className="text-[10px] text-[#B1D99A] uppercase font-semibold">
                         🛡️ Quản trị viên
                       </span>
                     ) : currentUser.role === "DRIVER" ? (
-                      <span className="text-[10px] text-amber-300 uppercase font-semibold flex items-center gap-1">
+                      <span className="text-[10px] text-[#B1D99A] uppercase font-semibold">
                         🚗 Tài xế
                       </span>
                     ) : (
-                      <span className="text-[10px] uppercase font-bold flex items-center gap-1">
-                        {currentUser.membershipTier === "GOLD" && (
-                          <span className="text-amber-300 flex items-center gap-0.5">👑 Hội viên Vàng</span>
-                        )}
-                        {currentUser.membershipTier === "SILVER" && (
-                          <span className="text-slate-200 flex items-center gap-0.5">🥈 Hội viên Bạc</span>
-                        )}
-                        {(!currentUser.membershipTier || currentUser.membershipTier === "BRONZE") && (
-                          <span className="text-amber-400 flex items-center gap-0.5">🥉 Hội viên Đồng</span>
-                        )}
+                      <span className="text-[10px] text-[#DAE5C7] uppercase font-bold">
+                        {currentUser.membershipTier === "GOLD"
+                          ? "👑 Hội viên Vàng"
+                          : currentUser.membershipTier === "SILVER"
+                            ? "🥈 Hội viên Bạc"
+                            : "🥉 Hội viên Đồng"}
                       </span>
                     )}
                   </div>
-                </div>
+                </button>
 
                 <button
+                  type="button"
                   onClick={onLogout}
                   title="Đăng xuất"
-                  className="w-9 h-9 rounded-xl bg-brand-800/80 hover:bg-rose-500/20 hover:text-rose-300 text-brand-300 flex items-center justify-center transition-all border border-brand-700/60"
+                  className="w-9 h-9 rounded-xl bg-[#003D3B] hover:bg-rose-500/20 hover:text-rose-300 text-[#B1D99A] flex items-center justify-center transition-all border border-[#B1D99A]/30"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
               </div>
             ) : (
-              /* Chưa đăng nhập: Hiện nút Đăng nhập / Đăng ký */
-              <button 
+              <button
+                type="button"
                 onClick={onOpenAuth}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-400 text-brand-950 font-bold text-sm transition-all shadow-md shadow-brand-500/20 active:scale-95"
+                className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl bg-[#B1D99A] hover:bg-[#DAE5C7] text-[#601800] font-bold text-xs sm:text-sm transition-all shadow-md active:scale-95 whitespace-nowrap"
               >
                 <UserCheck className="w-4 h-4" />
                 <span>Đăng nhập / Đăng ký</span>
               </button>
             )}
-
           </div>
         </div>
       </div>
