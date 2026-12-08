@@ -20,6 +20,7 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
   const [pickupPoint, setPickupPoint] = useState(trip.originStation);
   const [paymentMethod, setPaymentMethod] = useState('QR_PAYMENT'); // 'QR_PAYMENT' | 'BANK_TRANSFER'
   const [isProcessing, setIsProcessing] = useState(false);
+  const [holdFailed, setHoldFailed] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   // Thông tin xem trước QR / Chuyển khoản (KHÔNG tạo đơn trong DB cho tới khi bấm xác nhận thanh toán)
@@ -52,11 +53,13 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
         .then(() => {
           if (isMounted) {
             hasHeldRef.current = true;
+            setHoldFailed(false);
             setErrorMessage('');
           }
         })
         .catch((err) => {
           if (isMounted) {
+            setHoldFailed(true);
             setErrorMessage(err.message);
           }
         });
@@ -118,6 +121,7 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
   // Bước 1 -> Bước 2: Chỉ lấy thông tin QR / MB Bank để hiển thị (CHƯA ghi đơn vào booking_db)
   const handleProceedToPayment = async (e) => {
     e.preventDefault();
+    if (holdFailed) return;
     setErrorMessage('');
     if (!fullName.trim() || !phone.trim() || !email.trim()) {
       setErrorMessage("Vui lòng điền đầy đủ họ tên, số điện thoại và email!");
@@ -437,7 +441,7 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
             <div className="pt-2">
               <button
                 type="submit"
-                disabled={isProcessing}
+                disabled={isProcessing || holdFailed}
                 className="w-full py-4 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 disabled:opacity-60 text-white font-black text-base shadow-lg shadow-brand-500/30 flex items-center justify-center gap-2 transition-all"
               >
                 {isProcessing ? (

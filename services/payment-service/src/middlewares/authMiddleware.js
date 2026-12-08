@@ -36,10 +36,12 @@ const optionalAuthMiddleware = (req, res, next) => {
   next();
 };
 
+const normalizeKey = (k) => String(k || '').trim().replace(/#$/, '');
+
 const internalOrAdminMiddleware = (req, res, next) => {
   const internalKey = req.headers['x-internal-key'];
-  const expectedKey = process.env.INTERNAL_SERVICE_KEY || 'EcoBusInternalServiceSecret2026!@#';
-  if (internalKey && internalKey === expectedKey) {
+  const expectedKey = process.env.INTERNAL_SERVICE_KEY || 'EcoBusInternalServiceSecret2026!@';
+  if (internalKey && normalizeKey(internalKey) === normalizeKey(expectedKey)) {
     req.isInternal = true;
     return next();
   }

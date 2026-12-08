@@ -8,15 +8,19 @@ async function fetchOccupiedSeats(tripId) {
   const timeout = setTimeout(() => controller.abort(), 2000);
   try {
     const resp = await fetch(`${BOOKING_SERVICE_URL}/api/bookings/trips/${tripId}/occupied-seats`, {
-      headers: { 'x-internal-key': process.env.INTERNAL_SERVICE_KEY || 'EcoBusInternalServiceSecret2026!@#' },
+      headers: { 'x-internal-key': process.env.INTERNAL_SERVICE_KEY || 'EcoBusInternalServiceSecret2026!@' },
       signal: controller.signal
     });
     clearTimeout(timeout);
-    if (!resp.ok) return [];
+    if (!resp.ok) {
+      console.warn(`⚠️ [trip-service] occupied-seats sync failed for trip #${tripId}: HTTP ${resp.status}`);
+      return [];
+    }
     const json = await resp.json();
     return json?.data?.occupied_seats || [];
-  } catch {
+  } catch (err) {
     clearTimeout(timeout);
+    console.warn(`⚠️ [trip-service] occupied-seats sync error for trip #${tripId}:`, err.message);
     return [];
   }
 }
