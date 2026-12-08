@@ -25,8 +25,6 @@ import MyTicketsModal from "./components/customer/MyTicketsModal";
 import TripTrackingModal from "./components/customer/TripTrackingModal";
 import TripReviewsModal from "./components/customer/TripReviewsModal";
 
-// Components luồng Tài xế
-import DriverCheckInModal from "./components/driver/DriverCheckInModal";
 import { POPULAR_ROUTES } from "./data/mockData";
 import {
   Bus,
@@ -56,7 +54,6 @@ export default function App() {
   // Trạng thái các Modal
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isMyTicketsOpen, setIsMyTicketsOpen] = useState(false);
-  const [isDriverModalOpen, setIsDriverModalOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [trackingTicket, setTrackingTicket] = useState(null);
 
@@ -406,7 +403,6 @@ export default function App() {
             setIsMyTicketsOpen(true);
           }
         }}
-        onOpenDriverMode={() => setIsDriverModalOpen(true)}
         onOpenAdminMode={() => setIsAdminView(true)}
       />
 
@@ -807,12 +803,6 @@ export default function App() {
         onAddReview={handleAddReview}
         currentUser={currentUser}
         onClose={() => setReviewTrip(null)}
-      />
-
-      {/* 5. Modal Chế độ Tài xế Soát vé QR */}
-      <DriverCheckInModal
-        isOpen={isDriverModalOpen}
-        onClose={() => setIsDriverModalOpen(false)}
       />
 
       {/* 6. Modal Theo dõi Bản đồ hành trình xe thời gian thực */}

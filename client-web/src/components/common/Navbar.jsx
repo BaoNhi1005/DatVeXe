@@ -5,7 +5,6 @@ import {
   ShieldCheck,
   UserCheck,
   LogOut,
-  ScanLine,
 } from "lucide-react";
 
 export default function Navbar({
@@ -15,7 +14,6 @@ export default function Navbar({
   onLogout,
   onOpenMyTickets,
   onOpenProfile,
-  onOpenDriverMode,
   onOpenAdminMode,
 }) {
   const navText = "text-[#B1D99A] hover:text-white transition-colors";
@@ -68,24 +66,13 @@ export default function Navbar({
             </button>
 
             {currentUser?.role === "DRIVER" && (
-              <>
-                <a
-                  href="/driver.html"
-                  className={`flex items-center gap-1.5 ${navText}`}
-                >
-                  <BusFront className="w-4 h-4" />
-                  Cổng tài xế
-                </a>
-
-                <button
-                  type="button"
-                  onClick={onOpenDriverMode}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#B1D99A] text-[#601800] hover:bg-[#DAE5C7] transition-all font-bold text-xs"
-                >
-                  <ScanLine className="w-3.5 h-3.5" />
-                  Chế độ Tài xế (Soát vé)
-                </button>
-              </>
+              <a
+                href="/driver.html"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#B1D99A] text-[#601800] hover:bg-[#DAE5C7] transition-all font-bold text-xs"
+              >
+                <BusFront className="w-3.5 h-3.5" />
+                Cổng tài xế
+              </a>
             )}
 
             {currentUser?.role === "ADMIN" && (
