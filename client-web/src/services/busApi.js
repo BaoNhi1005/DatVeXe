@@ -105,6 +105,14 @@ export async function getTripTrackingApi(tripId) {
   return data.data;
 }
 
+export async function updateTripLocationApi(tripId, { latitude, longitude, speed_kmh = 0, heading = null }) {
+  return requestJson(`/api/trips/${tripId}/tracking`, {
+    method: 'PUT',
+    body: { latitude, longitude, speed_kmh, heading },
+    auth: true
+  });
+}
+
 // === BOOKING SERVICE ===
 export async function holdSeatsApi({ trip_id, seat_codes, session_id }) {
   return requestJson('/api/bookings/hold-seats', {

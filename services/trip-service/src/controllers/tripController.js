@@ -240,49 +240,105 @@ async function getTripSeats(req, res) {
   }
 }
 
+const STATION_COORDS = [
+  { match: 'Mỹ Đình', coords: [21.0285, 105.7780] },
+  { match: 'Hà Nội', coords: [21.0285, 105.7780] },
+  { match: 'Sa Pa', coords: [22.3364, 103.8438] },
+  { match: 'Lào Cai', coords: [22.3364, 103.8438] },
+  { match: 'Miền Đông', coords: [10.8142, 106.7112] },
+  { match: 'Hồ Chí Minh', coords: [10.8142, 106.7112] },
+  { match: 'Đà Lạt', coords: [11.9404, 108.4583] },
+  { match: 'Lâm Đồng', coords: [11.9404, 108.4583] },
+  { match: 'Hải Phòng', coords: [20.8449, 106.6881] },
+  { match: 'Đà Nẵng', coords: [16.0544, 108.2022] }
+];
+
+function resolveStationCoords(stationName, cityName, fallback) {
+  const hay = `${stationName || ''} ${cityName || ''}`.toLowerCase();
+  const hit = STATION_COORDS.find(item => hay.includes(item.match.toLowerCase()));
+  return hit ? hit.coords : fallback;
+}
+
 // 4. [GET] /api/trips/:id/tracking - Tọa độ GPS & Lộ trình xe theo thời gian thực (Leaflet Map)
 async function getTripTracking(req, res) {
   try {
     const tripId = parseInt(req.params.id, 10);
+    if (!Number.isInteger(tripId) || tripId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mã chuyến xe không hợp lệ!'
+      });
+    }
 
-    // Giả lập tọa độ GPS dọc theo cao tốc Nội Bài - Lào Cai (Hà Nội -> Sa Pa)
-    // Tọa độ Hà Nội: 21.0285, 105.7780
-    // Tọa độ Sa Pa: 22.3364, 103.8438
+    const [tripRows] = await pool.query(
+      `SELECT t.id, t.status, t.departure_time, t.arrival_time,
+              r.distance_km,
+              s1.name AS origin_station, s1.city AS origin_city,
+              s2.name AS dest_station, s2.city AS dest_city,
+              b.plate_number
+       FROM trips t
+       JOIN routes r ON t.route_id = r.id
+       JOIN stations s1 ON r.origin_station_id = s1.id
+       JOIN stations s2 ON r.destination_station_id = s2.id
+       JOIN buses b ON t.bus_id = b.id
+       WHERE t.id = ?
+       LIMIT 1`,
+      [tripId]
+    );
+
+    const trip = tripRows[0] || null;
+    const originName = trip ? `${trip.origin_station} (${trip.origin_city})` : 'Bến xe Mỹ Đình (Hà Nội)';
+    const destName = trip ? `${trip.dest_station} (${trip.dest_city})` : 'Bến xe Sa Pa (Lào Cai)';
+    const originCoord = resolveStationCoords(trip?.origin_station, trip?.origin_city, [21.0285, 105.7780]);
+    const destCoord = resolveStationCoords(trip?.dest_station, trip?.dest_city, [22.3364, 103.8438]);
+
+    let liveRow = null;
+    try {
+      const [liveRows] = await pool.query(
+        'SELECT trip_id, driver_id, latitude, longitude, speed_kmh, heading, updated_at FROM trip_live_locations WHERE trip_id = ? LIMIT 1',
+        [tripId]
+      );
+      liveRow = liveRows[0] || null;
+    } catch {
+      liveRow = null;
+    }
+
+    const hasLiveGps = Boolean(liveRow);
     const trackingData = {
       trip_id: tripId,
-      status: 'EN_ROUTE',
-      status_text: 'Đang di chuyển trên cao tốc',
-      speed_kmh: 65,
-      progress_percent: 58,
-      current_location: {
-        name: 'Gần Nút giao IC12 - TP. Yên Bái',
-        lat: 21.7167,
-        lng: 104.9000
-      },
+      plate_number: trip?.plate_number || '29B-998.88',
+      status: hasLiveGps ? 'EN_ROUTE' : (trip?.status || 'SCHEDULED'),
+      status_text: hasLiveGps ? 'Đang phát GPS trực tiếp từ tài xế' : 'Chưa có tín hiệu GPS trực tiếp từ tài xế',
+      has_live_gps: hasLiveGps,
+      speed_kmh: hasLiveGps ? Number(liveRow.speed_kmh || 0) : 0,
+      current_location: hasLiveGps
+        ? {
+            name: 'Vị trí GPS trực tiếp từ tài xế',
+            lat: Number(liveRow.latitude),
+            lng: Number(liveRow.longitude),
+            heading: liveRow.heading !== null ? Number(liveRow.heading) : null,
+            updated_at: liveRow.updated_at
+          }
+        : {
+            name: originName,
+            lat: originCoord[0],
+            lng: originCoord[1],
+            heading: null,
+            updated_at: null
+          },
       route: {
         origin: {
-          name: 'Bến xe Mỹ Đình (Hà Nội)',
-          lat: 21.0285,
-          lng: 105.7780
+          name: originName,
+          lat: originCoord[0],
+          lng: originCoord[1]
         },
         destination: {
-          name: 'Bến xe Sa Pa (Lào Cai)',
-          lat: 22.3364,
-          lng: 103.8438
+          name: destName,
+          lat: destCoord[0],
+          lng: destCoord[1]
         },
-        remaining_km: 132,
-        estimated_arrival: '12:30'
-      },
-      driver: {
-        name: 'Trần Văn Lái',
-        phone: '0902000001',
-        license: 'GPLX-HN-99881',
-        experience: '5 năm kinh nghiệm lái xe Tây Bắc'
-      },
-      telemetry: {
-        temperature_cabin: '24°C',
-        door_status: 'CLOSED',
-        next_rest_stop: 'Trạm dừng chân Km117 (Dự kiến đến sau 15 phút)'
+        remaining_km: trip ? Math.round(Number(trip.distance_km || 315)) : 315,
+        estimated_arrival: trip?.arrival_time || 'Theo lịch trình'
       }
     };
 
@@ -295,6 +351,74 @@ async function getTripTracking(req, res) {
     return res.status(500).json({
       success: false,
       message: 'Lỗi máy chủ khi lấy tọa độ hành trình xe.'
+    });
+  }
+}
+
+// 4b. [PUT] /api/trips/:id/tracking - Tài xế / Admin cập nhật tọa độ GPS trực tiếp của chuyến xe
+async function updateTripTracking(req, res) {
+  try {
+    const tripId = parseInt(req.params.id, 10);
+    const { latitude, longitude, speed_kmh = 0, heading = null } = req.body;
+
+    if (!Number.isInteger(tripId) || tripId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mã chuyến xe không hợp lệ!'
+      });
+    }
+
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    const speed = Math.max(0, Number(speed_kmh) || 0);
+    const headVal = heading !== null && heading !== undefined && Number.isFinite(Number(heading)) ? Number(heading) : null;
+
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tọa độ GPS (latitude, longitude) không hợp lệ!'
+      });
+    }
+
+    const [trips] = await pool.query('SELECT id FROM trips WHERE id = ? LIMIT 1', [tripId]);
+    if (trips.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy chuyến xe cần cập nhật GPS!'
+      });
+    }
+
+    await pool.query(
+      `INSERT INTO trip_live_locations (trip_id, driver_id, latitude, longitude, speed_kmh, heading, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, NOW())
+       ON DUPLICATE KEY UPDATE
+         driver_id = VALUES(driver_id),
+         latitude = VALUES(latitude),
+         longitude = VALUES(longitude),
+         speed_kmh = VALUES(speed_kmh),
+         heading = VALUES(heading),
+         updated_at = NOW()`,
+      [tripId, req.user?.id || null, lat, lng, speed, headVal]
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Cập nhật tọa độ GPS thành công!',
+      data: {
+        trip_id: tripId,
+        driver_id: req.user?.id || null,
+        latitude: lat,
+        longitude: lng,
+        speed_kmh: speed,
+        heading: headVal,
+        updated_at: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    console.error('Lỗi updateTripTracking:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi máy chủ khi cập nhật tọa độ GPS: ' + error.message
     });
   }
 }
@@ -471,6 +595,7 @@ module.exports = {
   getTripById,
   getTripSeats,
   getTripTracking,
+  updateTripTracking,
   createTrip,
   updateTrip,
   deleteTrip,

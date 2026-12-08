@@ -909,6 +909,7 @@ function DriverPortal({ user }) {
 
       <TripTrackingModal
         isOpen={Boolean(mapRide)}
+        mode="driver"
         onClose={() => setMapRideId(null)}
         ticket={
           mapRide
