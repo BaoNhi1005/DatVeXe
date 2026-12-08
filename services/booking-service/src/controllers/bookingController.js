@@ -1,6 +1,6 @@
 const pool = require('../config/db');
 
-// 1. Giữ chỗ tạm thời trong 10 phút (Seat Lock)
+// 1. Giữ chỗ tạm thời trong 10 phút (Seat Lock — chống InnoDB Deadlock)
 const holdSeats = async (req, res) => {
   const { trip_id, seat_codes, session_id } = req.body;
 
@@ -11,80 +11,96 @@ const holdSeats = async (req, res) => {
     });
   }
 
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-
-    // 1. Dọn dẹp các ghế đã hết hạn khóa
-    await connection.execute('DELETE FROM seat_locks WHERE expires_at < NOW()');
-
-    // 2. Kiểm tra xem các ghế này đã được xuất vé và thanh toán chưa
-    const placeholders = seat_codes.map(() => '?').join(',');
-    const [bookedSeats] = await connection.query(
-      `SELECT t.seat_code 
-       FROM tickets t 
-       JOIN bookings b ON t.booking_id = b.id 
-       WHERE t.trip_id = ? AND t.seat_code IN (${placeholders}) AND b.status != 'CANCELLED'`,
-      [trip_id, ...seat_codes]
-    );
-
-    if (bookedSeats.length > 0) {
-      await connection.rollback();
-      const bookedList = bookedSeats.map(s => s.seat_code).join(', ');
-      return res.status(409).json({
-        success: false,
-        message: `Ghế [${bookedList}] đã được khách hàng khác đặt mua thành công. Vui lòng chọn ghế khác!`
-      });
-    }
-
-    // 3. Kiểm tra xem có ai khác đang khóa ghế này không
-    const [lockedSeats] = await connection.query(
-      `SELECT seat_code, session_id 
-       FROM seat_locks 
-       WHERE trip_id = ? AND seat_code IN (${placeholders}) AND session_id != ? AND expires_at > NOW()`,
-      [trip_id, ...seat_codes, session_id]
-    );
-
-    if (lockedSeats.length > 0) {
-      await connection.rollback();
-      const lockedList = lockedSeats.map(s => s.seat_code).join(', ');
-      return res.status(409).json({
-        success: false,
-        message: `Ghế [${lockedList}] đang được người khác giữ chỗ trong 10 phút. Vui lòng chọn ghế khác!`
-      });
-    }
-
-    // 4. Tạo hoặc gia hạn khóa ghế (10 phút)
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-    for (const seat of seat_codes) {
-      await connection.query(
-        `INSERT INTO seat_locks (trip_id, seat_code, session_id, expires_at)
-         VALUES (?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE session_id = VALUES(session_id), expires_at = VALUES(expires_at)`,
-        [trip_id, seat, session_id, expiresAt]
-      );
-    }
-
-    await connection.commit();
-    return res.status(200).json({
-      success: true,
-      message: `Đã giữ chỗ ${seat_codes.length} ghế thành công trong 10 phút!`,
-      data: {
-        trip_id,
-        locked_seats: seat_codes,
-        session_id,
-        expires_at: expiresAt
-      }
-    });
-  } catch (error) {
-    await connection.rollback();
-    console.error('Lỗi khi giữ chỗ ghế:', error);
-    return res.status(500).json({
+  // Sắp xếp cố định thứ tự ghế để tránh khóa chéo (AB-BA deadlock)
+  const sortedSeats = Array.from(new Set(seat_codes.map(s => String(s).trim()).filter(Boolean))).sort();
+  if (sortedSeats.length === 0) {
+    return res.status(400).json({
       success: false,
-      message: 'Lỗi server khi giữ chỗ: ' + error.message
+      message: 'Danh sách ghế giữ chỗ không hợp lệ!'
     });
-  } finally {
-    connection.release();
+  }
+
+  const placeholders = sortedSeats.map(() => '?').join(',');
+  const MAX_RETRIES = 3;
+
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+
+      // 1. Kiểm tra xem các ghế này đã được xuất vé chưa
+      const [bookedSeats] = await connection.query(
+        `SELECT t.seat_code 
+         FROM tickets t 
+         JOIN bookings b ON t.booking_id = b.id 
+         WHERE t.trip_id = ? AND t.seat_code IN (${placeholders}) AND b.status != 'CANCELLED'`,
+        [trip_id, ...sortedSeats]
+      );
+
+      if (bookedSeats.length > 0) {
+        await connection.rollback();
+        const bookedList = bookedSeats.map(s => s.seat_code).join(', ');
+        return res.status(409).json({
+          success: false,
+          message: `Ghế [${bookedList}] đã được khách hàng khác đặt mua thành công. Vui lòng chọn ghế khác!`
+        });
+      }
+
+      // 2. Kiểm tra xem có phiên khác đang giữ ghế (chưa hết hạn) không
+      const [lockedSeats] = await connection.query(
+        `SELECT seat_code, session_id 
+         FROM seat_locks 
+         WHERE trip_id = ? AND seat_code IN (${placeholders}) AND session_id != ? AND expires_at > NOW()`,
+        [trip_id, ...sortedSeats, session_id]
+      );
+
+      if (lockedSeats.length > 0) {
+        await connection.rollback();
+        const lockedList = lockedSeats.map(s => s.seat_code).join(', ');
+        return res.status(409).json({
+          success: false,
+          message: `Ghế [${lockedList}] đang được người khác giữ chỗ trong 10 phút. Vui lòng chọn ghế khác!`
+        });
+      }
+
+      // 3. Tạo hoặc ghi đè (gia hạn / thay thế lock đã hết hạn) theo thứ tự ghế cố định
+      // Không dùng DELETE toàn bảng trong transaction để tránh InnoDB gap-lock deadlock
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+      for (const seat of sortedSeats) {
+        await connection.query(
+          `INSERT INTO seat_locks (trip_id, seat_code, session_id, expires_at)
+           VALUES (?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE session_id = VALUES(session_id), expires_at = VALUES(expires_at)`,
+          [trip_id, seat, session_id, expiresAt]
+        );
+      }
+
+      await connection.commit();
+      return res.status(200).json({
+        success: true,
+        message: `Đã giữ chỗ ${sortedSeats.length} ghế thành công trong 10 phút!`,
+        data: {
+          trip_id,
+          locked_seats: sortedSeats,
+          session_id,
+          expires_at: expiresAt
+        }
+      });
+    } catch (error) {
+      await connection.rollback();
+      const isDeadlock = error.code === 'ER_LOCK_DEADLOCK' || error.errno === 1213;
+      if (isDeadlock && attempt < MAX_RETRIES) {
+        await new Promise(resolve => setTimeout(resolve, 40 * attempt + Math.floor(Math.random() * 40)));
+        continue;
+      }
+      console.error('Lỗi khi giữ chỗ ghế:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Lỗi server khi giữ chỗ: ' + error.message
+      });
+    } finally {
+      connection.release();
+    }
   }
 };
 
@@ -210,10 +226,7 @@ const createBooking = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    // Dọn dẹp seat locks hết hạn
-    await connection.execute('DELETE FROM seat_locks WHERE expires_at < NOW()');
-
-    // Kiểm tra trùng vé
+    // Kiểm tra trùng vé (không chạy DELETE toàn bảng trong transaction để tránh gap-lock deadlock)
     const placeholders = seatCodes.map(() => '?').join(',');
     const [alreadyBooked] = await connection.query(
       `SELECT t.seat_code 

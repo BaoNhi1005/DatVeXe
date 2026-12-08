@@ -1,39 +1,45 @@
 const pool = require('../config/db');
 
-// 1. Tổng quan Dashboard Admin
+// 1. Tổng quan Dashboard Admin (Tổng hợp trực tiếp dữ liệu thực tế từ hệ thống)
 const getOverview = async (req, res) => {
   try {
-    const [revenueRows] = await pool.query(`
-      SELECT 
-        COALESCE(SUM(total_bookings), 0) AS total_bookings,
-        COALESCE(SUM(total_tickets), 0) AS total_tickets,
-        COALESCE(SUM(gross_revenue), 0) AS gross_revenue,
-        COALESCE(SUM(refund_amount), 0) AS total_refunds,
-        COALESCE(SUM(net_revenue), 0) AS net_revenue
-      FROM daily_revenue_stats
+    const [[revenueSummary]] = await pool.query(`
+      SELECT
+        (SELECT COUNT(*) FROM booking_db.bookings WHERE status != 'CANCELLED') AS total_bookings,
+        (SELECT COUNT(*) FROM booking_db.tickets t JOIN booking_db.bookings b ON t.booking_id = b.id WHERE b.status != 'CANCELLED') AS total_tickets,
+        (SELECT COALESCE(SUM(amount), 0) FROM payment_db.payments WHERE status IN ('SUCCESS', 'REFUNDED')) AS gross_revenue,
+        (SELECT COALESCE(SUM(amount), 0) FROM payment_db.payments WHERE status = 'REFUNDED') AS total_refunds,
+        (SELECT COALESCE(SUM(amount), 0) FROM payment_db.payments WHERE status = 'SUCCESS') AS net_revenue
     `);
 
-    const [routeRows] = await pool.query(`
-      SELECT 
-        COALESCE(SUM(total_trips), 0) AS total_trips,
-        COALESCE(ROUND(AVG(occupancy_rate), 2), 0) AS avg_occupancy_rate
-      FROM route_performance_stats
+    const [[operationsSummary]] = await pool.query(`
+      SELECT
+        COUNT(*) AS total_trips,
+        COALESCE(ROUND(AVG((COALESCE(tk.sold, 0) / GREATEST(bus.total_seats, 1)) * 100), 2), 0) AS avg_occupancy_rate
+      FROM trip_db.trips t
+      JOIN trip_db.buses bus ON t.bus_id = bus.id
+      LEFT JOIN (
+        SELECT t2.trip_id, COUNT(*) AS sold
+        FROM booking_db.tickets t2
+        JOIN booking_db.bookings b ON t2.booking_id = b.id
+        WHERE b.status != 'CANCELLED'
+        GROUP BY t2.trip_id
+      ) tk ON tk.trip_id = t.id
     `);
 
-    const [driverRows] = await pool.query(`
-      SELECT 
-        COUNT(*) AS active_drivers,
-        COALESCE(SUM(completed_trips), 0) AS completed_trips,
-        COALESCE(ROUND(AVG(avg_rating), 2), 5.00) AS avg_driver_rating
-      FROM driver_performance_stats
+    const [[driverSummary]] = await pool.query(`
+      SELECT
+        (SELECT COUNT(*) FROM user_db.driver_profiles WHERE status = 'ACTIVE') AS active_drivers,
+        (SELECT COUNT(*) FROM dispatch_db.driver_assignments WHERE status = 'COMPLETED') AS completed_trips,
+        (SELECT COALESCE(ROUND(AVG(rating), 2), 5.00) FROM trip_db.reviews) AS avg_driver_rating
     `);
 
     return res.status(200).json({
       success: true,
       data: {
-        revenue_summary: revenueRows[0],
-        operations_summary: routeRows[0],
-        driver_summary: driverRows[0]
+        revenue_summary: revenueSummary,
+        operations_summary: operationsSummary,
+        driver_summary: driverSummary
       }
     });
   } catch (error) {
@@ -44,22 +50,61 @@ const getOverview = async (req, res) => {
   }
 };
 
-// 2. Biểu đồ doanh thu theo ngày
+// 2. Biểu đồ doanh thu theo ngày (Dữ liệu thực từ booking_db & payment_db)
 const getRevenueChart = async (req, res) => {
   const { days = 7, from, to } = req.query;
 
   try {
-    let query = 'SELECT * FROM daily_revenue_stats';
+    let whereClause = '';
     const params = [];
 
     if (from && to) {
-      query += ' WHERE stat_date BETWEEN ? AND ? ORDER BY stat_date ASC';
+      whereClause = 'WHERE stat_date BETWEEN ? AND ?';
       params.push(from, to);
     } else {
       const limitDays = Math.min(Math.max(Number(days) || 7, 1), 90);
-      query = `SELECT * FROM (SELECT * FROM daily_revenue_stats ORDER BY stat_date DESC LIMIT ?) sub ORDER BY stat_date ASC`;
-      params.push(limitDays);
+      whereClause = 'WHERE stat_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL ? DAY), "%Y-%m-%d")';
+      params.push(limitDays - 1);
     }
+
+    const query = `
+      SELECT
+        stat_date,
+        SUM(bookings_cnt) AS total_bookings,
+        SUM(tickets_cnt) AS total_tickets,
+        SUM(gross_rev) AS gross_revenue,
+        SUM(refund_amt) AS refund_amount,
+        SUM(net_rev) AS net_revenue
+      FROM (
+        SELECT
+          DATE_FORMAT(b.created_at, '%Y-%m-%d') AS stat_date,
+          COUNT(DISTINCT b.id) AS bookings_cnt,
+          COUNT(t.id) AS tickets_cnt,
+          0 AS gross_rev,
+          0 AS refund_amt,
+          0 AS net_rev
+        FROM booking_db.bookings b
+        LEFT JOIN booking_db.tickets t ON t.booking_id = b.id
+        WHERE b.status != 'CANCELLED'
+        GROUP BY DATE_FORMAT(b.created_at, '%Y-%m-%d')
+
+        UNION ALL
+
+        SELECT
+          DATE_FORMAT(COALESCE(p.paid_at, p.created_at), '%Y-%m-%d') AS stat_date,
+          0 AS bookings_cnt,
+          0 AS tickets_cnt,
+          SUM(CASE WHEN p.status IN ('SUCCESS', 'REFUNDED') THEN p.amount ELSE 0 END) AS gross_rev,
+          SUM(CASE WHEN p.status = 'REFUNDED' THEN p.amount ELSE 0 END) AS refund_amt,
+          SUM(CASE WHEN p.status = 'SUCCESS' THEN p.amount ELSE 0 END) AS net_rev
+        FROM payment_db.payments p
+        WHERE p.status IN ('SUCCESS', 'REFUNDED')
+        GROUP BY DATE_FORMAT(COALESCE(p.paid_at, p.created_at), '%Y-%m-%d')
+      ) daily
+      ${whereClause}
+      GROUP BY stat_date
+      ORDER BY stat_date ASC
+    `;
 
     const [rows] = await pool.query(query, params);
     return res.status(200).json({
@@ -75,12 +120,40 @@ const getRevenueChart = async (req, res) => {
   }
 };
 
-// 3. Xếp hạng tuyến đường đông khách & tỷ lệ lấp đầy ghế
+// 3. Xếp hạng tuyến đường đông khách & tỷ lệ lấp đầy ghế (Dữ liệu thực từ trip_db, booking_db, payment_db)
 const getTopRoutes = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      'SELECT * FROM route_performance_stats ORDER BY total_revenue DESC, occupancy_rate DESC'
-    );
+    const [rows] = await pool.query(`
+      SELECT
+        r.id,
+        CONCAT(s1.city, ' (', s1.name, ') → ', s2.city, ' (', s2.name, ')') AS route_name,
+        COUNT(t.id) AS total_trips,
+        COALESCE(SUM(tk.sold), 0) AS seats_sold,
+        COALESCE(SUM(bus.total_seats), 0) AS total_seats_capacity,
+        COALESCE(ROUND((COALESCE(SUM(tk.sold), 0) / GREATEST(COALESCE(SUM(bus.total_seats), 0), 1)) * 100, 2), 0) AS occupancy_rate,
+        COALESCE(SUM(rev.revenue), 0) AS total_revenue
+      FROM trip_db.routes r
+      JOIN trip_db.stations s1 ON r.origin_station_id = s1.id
+      JOIN trip_db.stations s2 ON r.destination_station_id = s2.id
+      LEFT JOIN trip_db.trips t ON t.route_id = r.id
+      LEFT JOIN trip_db.buses bus ON t.bus_id = bus.id
+      LEFT JOIN (
+        SELECT tk_inner.trip_id, COUNT(*) AS sold
+        FROM booking_db.tickets tk_inner
+        JOIN booking_db.bookings b ON tk_inner.booking_id = b.id
+        WHERE b.status != 'CANCELLED'
+        GROUP BY tk_inner.trip_id
+      ) tk ON tk.trip_id = t.id
+      LEFT JOIN (
+        SELECT b.trip_id, SUM(p.amount) AS revenue
+        FROM payment_db.payments p
+        JOIN booking_db.bookings b ON p.booking_id = b.id
+        WHERE p.status = 'SUCCESS'
+        GROUP BY b.trip_id
+      ) rev ON rev.trip_id = t.id
+      GROUP BY r.id, s1.city, s1.name, s2.city, s2.name
+      ORDER BY total_revenue DESC, occupancy_rate DESC
+    `);
 
     return res.status(200).json({
       success: true,
@@ -95,12 +168,47 @@ const getTopRoutes = async (req, res) => {
   }
 };
 
-// 4. Báo cáo hiệu suất tài xế
+// 4. Báo cáo hiệu suất tài xế (Dữ liệu thực từ user_db, dispatch_db, booking_db, trip_db)
 const getDriverPerformance = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      'SELECT * FROM driver_performance_stats ORDER BY avg_rating DESC, completed_trips DESC'
-    );
+    const [rows] = await pool.query(`
+      SELECT
+        u.id AS driver_id,
+        u.full_name AS driver_name,
+        COALESCE(da.completed_trips, 0) AS completed_trips,
+        COALESCE(da.delayed_trips, 0) AS delayed_trips,
+        COALESCE(pax.passengers_carried, 0) AS total_passengers_carried,
+        COALESCE(rev.avg_rating, 5.00) AS avg_rating
+      FROM user_db.users u
+      JOIN user_db.driver_profiles dp ON u.id = dp.user_id
+      LEFT JOIN (
+        SELECT
+          driver_id,
+          SUM(CASE WHEN status = 'COMPLETED' THEN 1 ELSE 0 END) AS completed_trips,
+          SUM(CASE WHEN status = 'DELAYED' THEN 1 ELSE 0 END) AS delayed_trips
+        FROM dispatch_db.driver_assignments
+        GROUP BY driver_id
+      ) da ON da.driver_id = u.id
+      LEFT JOIN (
+        SELECT
+          tr.driver_id,
+          COUNT(tk.id) AS passengers_carried
+        FROM trip_db.trips tr
+        JOIN booking_db.bookings b ON b.trip_id = tr.id AND b.status != 'CANCELLED'
+        JOIN booking_db.tickets tk ON tk.booking_id = b.id
+        GROUP BY tr.driver_id
+      ) pax ON pax.driver_id = u.id
+      LEFT JOIN (
+        SELECT
+          tr.driver_id,
+          ROUND(AVG(rv.rating), 2) AS avg_rating
+        FROM trip_db.trips tr
+        JOIN trip_db.reviews rv ON rv.trip_id = tr.id
+        GROUP BY tr.driver_id
+      ) rev ON rev.driver_id = u.id
+      WHERE u.role_id = 3 AND u.deleted_at IS NULL
+      ORDER BY avg_rating DESC, completed_trips DESC, u.id ASC
+    `);
 
     return res.status(200).json({
       success: true,

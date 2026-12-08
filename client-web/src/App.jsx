@@ -488,14 +488,14 @@ export default function App() {
                         onChange={(e) => setSortBy(e.target.value)}
                         className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 bg-white outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-xs cursor-pointer"
                       >
-                        <option value="DEFAULT">⚡ Đề xuất (Mặc định)</option>
-                        <option value="PRICE_ASC">💵 Giá: Thấp đến cao</option>
-                        <option value="PRICE_DESC">💎 Giá: Cao đến thấp</option>
+                        <option value="DEFAULT">Đề xuất (Mặc định)</option>
+                        <option value="PRICE_ASC">Giá: Thấp đến cao</option>
+                        <option value="PRICE_DESC">Giá: Cao đến thấp</option>
                         <option value="TIME_ASC">
-                          ⏰ Giờ: Khởi hành sớm nhất
+                          Giờ: Khởi hành sớm nhất
                         </option>
                         <option value="RATING_DESC">
-                          ⭐ Đánh giá: Cao nhất
+                          Đánh giá: Cao nhất
                         </option>
                       </select>
                     </div>
@@ -839,10 +839,12 @@ export default function App() {
       {/* Footer */}
       <footer className="bg-brand-950 text-slate-400 py-10 border-t border-brand-900 text-xs">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-brand-500 flex items-center justify-center text-brand-950 font-bold">
-              <Bus className="w-4 h-4" />
-            </div>
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.png"
+              alt="GreenC Logo"
+              className="w-8 h-8 rounded-lg object-cover shadow-xs"
+            />
             <span className="text-white font-extrabold text-sm tracking-tight">
               GreenC System
             </span>

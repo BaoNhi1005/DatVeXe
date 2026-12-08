@@ -1,4 +1,5 @@
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 const { pool } = require("../config/db");
 
 // 1. [GET] /api/users/profile - Lấy thông tin hồ sơ
@@ -330,11 +331,11 @@ async function createDriverAccount(req, res) {
       experience_years,
     } = req.body;
 
-    if (!full_name || !email || !phone || !password || !license_number) {
+    if (!full_name || !email || !phone || !license_number) {
       return res.status(400).json({
         success: false,
         message:
-          "Vui lòng cung cấp đầy đủ thông tin: Họ tên, Email, SĐT, Mật khẩu và Số GPLX!",
+          "Vui lòng cung cấp đầy đủ thông tin: Họ tên, Email, SĐT và Số GPLX!",
       });
     }
 
@@ -355,8 +356,13 @@ async function createDriverAccount(req, res) {
       });
     }
 
+    const tempPassword =
+      password && String(password).trim().length >= 6
+        ? String(password).trim()
+        : `GC@${crypto.randomBytes(4).toString("hex")}`;
+
     const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(password, salt);
+    const passwordHash = await bcrypt.hash(tempPassword, salt);
 
     const [userResult] = await pool.query(
       `INSERT INTO users
@@ -372,6 +378,8 @@ async function createDriverAccount(req, res) {
     );
 
     const newDriverUserId = userResult.insertId;
+    const expYears = parseInt(experience_years, 10) || 1;
+    const driverCode = `DRV${String(newDriverUserId).padStart(6, "0")}`;
 
     await pool.query(
       `INSERT INTO driver_profiles
@@ -380,7 +388,7 @@ async function createDriverAccount(req, res) {
       [
         newDriverUserId,
         license_number.trim(),
-        parseInt(experience_years, 10) || 1,
+        expYears,
       ],
     );
 
@@ -389,10 +397,13 @@ async function createDriverAccount(req, res) {
       message: `Cấp tài khoản tài xế thành công cho ${full_name}!`,
       data: {
         user_id: newDriverUserId,
+        driver_code: driverCode,
         full_name: full_name.trim(),
         email: email.toLowerCase().trim(),
         phone: phone.trim(),
         license_number: license_number.trim(),
+        experience_years: expYears,
+        temporary_password: tempPassword,
         role: "DRIVER",
       },
     });

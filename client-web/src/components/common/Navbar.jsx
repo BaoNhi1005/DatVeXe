@@ -121,19 +121,19 @@ export default function Navbar({
 
                     {currentUser.role === "ADMIN" ? (
                       <span className="text-[10px] text-[#B1D99A] uppercase font-semibold">
-                        🛡️ Quản trị viên
+                        Quản trị viên
                       </span>
                     ) : currentUser.role === "DRIVER" ? (
                       <span className="text-[10px] text-[#B1D99A] uppercase font-semibold">
-                        🚗 Tài xế
+                        Tài xế
                       </span>
                     ) : (
                       <span className="text-[10px] text-[#DAE5C7] uppercase font-bold">
                         {currentUser.membershipTier === "GOLD"
-                          ? "👑 Hội viên Vàng"
+                          ? "Hội viên Vàng"
                           : currentUser.membershipTier === "SILVER"
-                            ? "🥈 Hội viên Bạc"
-                            : "🥉 Hội viên Đồng"}
+                            ? "Hội viên Bạc"
+                            : "Hội viên Đồng"}
                       </span>
                     )}
                   </div>

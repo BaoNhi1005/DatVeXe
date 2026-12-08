@@ -447,9 +447,11 @@ function DriverPortal({ user }) {
           href="/"
           className="flex items-center gap-3 px-5 h-[72px] border-b border-slate-100"
         >
-          <div className="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center shadow-sm">
-            <Bus className="w-5 h-5 text-white" />
-          </div>
+          <img
+            src="/logo.png"
+            alt="GreenC Logo"
+            className="w-10 h-10 rounded-xl object-cover shadow-sm"
+          />
           <div>
             <span className="block font-extrabold text-slate-900 leading-tight">
               GreenC
