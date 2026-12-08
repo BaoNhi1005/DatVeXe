@@ -315,9 +315,82 @@ const getNotificationHistory = async (req, res) => {
   }
 };
 
+// 5. Tạo thông báo In-App (nhận từ dispatch-service / internal services / Admin)
+const createInAppNotification = async (req, res) => {
+  const { user_id = null, booking_code = null, type = 'DISPATCH_ALERT', subject, content } = req.body;
+
+  if (!subject || !content) {
+    return res.status(400).json({
+      success: false,
+      message: 'Vui lòng cung cấp subject và content cho thông báo!'
+    });
+  }
+
+  const validTypes = ['DISPATCH_ALERT', 'SYSTEM', 'TRIP_REMINDER', 'BOOKING_CONFIRM', 'REFUND_NOTICE'];
+  const normalizedType = validTypes.includes(String(type).toUpperCase())
+    ? String(type).toUpperCase()
+    : 'DISPATCH_ALERT';
+
+  try {
+    const [result] = await pool.execute(
+      `INSERT INTO notifications
+       (user_id, booking_code, type, channel, subject, content, status, sent_at)
+       VALUES (?, ?, ?, 'IN_APP', ?, ?, 'SENT', NOW())`,
+      [user_id ? Number(user_id) : null, booking_code, normalizedType, String(subject).trim(), String(content).trim()]
+    );
+
+    const [created] = await pool.execute('SELECT * FROM notifications WHERE id = ?', [result.insertId]);
+    return res.status(201).json({
+      success: true,
+      message: 'Đã lưu thông báo In-App thành công!',
+      data: created[0]
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi server khi tạo thông báo In-App: ' + error.message
+    });
+  }
+};
+
+// 6. Tài xế / Người dùng tự lấy danh sách thông báo của mình (+ thông báo SYSTEM chung)
+const getMyNotifications = async (req, res) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      message: 'Vui lòng đăng nhập để xem thông báo!'
+    });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      `SELECT *
+       FROM notifications
+       WHERE (user_id = ? OR (user_id IS NULL AND type = 'SYSTEM'))
+       ORDER BY created_at DESC, id DESC
+       LIMIT 30`,
+      [Number(userId)]
+    );
+
+    return res.status(200).json({
+      success: true,
+      total: rows.length,
+      data: rows
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Lỗi khi tải thông báo cá nhân: ' + error.message
+    });
+  }
+};
+
 module.exports = {
   sendBookingConfirmation,
   sendRefundNotice,
   sendTripReminder,
-  getNotificationHistory
+  getNotificationHistory,
+  createInAppNotification,
+  getMyNotifications
 };

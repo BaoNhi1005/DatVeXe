@@ -210,6 +210,14 @@ export async function sendRefundEmailApi(payload) {
   });
 }
 
+export async function getMyNotificationsApi() {
+  const data = await requestJson('/api/notifications/my', {
+    method: 'GET',
+    auth: true
+  });
+  return data.data || [];
+}
+
 // === DISPATCH SERVICE ===
 export async function getTripJourneyLogsApi(tripId) {
   const data = await requestJson(`/api/dispatch/trips/${tripId}/logs`);

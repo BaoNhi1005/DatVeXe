@@ -1,5 +1,36 @@
 const pool = require('../config/db');
 
+// Helper gửi thông báo In-App sang notification-service (không làm gián đoạn luồng điều phối nếu lỗi)
+async function notifyDriverInApp({ userId, subject, content, type = 'DISPATCH_ALERT' }) {
+  if (!userId || !subject || !content) return;
+  const notificationServiceUrl = process.env.NOTIFICATION_SERVICE_URL || 'http://localhost:5005';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+  try {
+    const resp = await fetch(`${notificationServiceUrl}/api/notifications/in-app`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-key': process.env.INTERNAL_SERVICE_KEY || 'EcoBusInternalServiceSecret2026!@'
+      },
+      body: JSON.stringify({
+        user_id: Number(userId),
+        type,
+        subject,
+        content
+      }),
+      signal: controller.signal
+    });
+    if (!resp.ok) {
+      console.warn(`⚠️ [dispatch-service] In-App notification HTTP ${resp.status} for driver #${userId}`);
+    }
+  } catch (err) {
+    console.warn(`⚠️ [dispatch-service] Could not notify driver #${userId}:`, err.message);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 // 1. Tài xế xem lịch phân công ca chạy của mình
 const getMySchedule = async (req, res) => {
   const driverId = req.user.id;
@@ -96,6 +127,12 @@ const createAssignment = async (req, res) => {
 
     const [created] = await pool.execute('SELECT * FROM driver_assignments WHERE id = ?', [result.insertId]);
 
+    await notifyDriverInApp({
+      userId: driver_id,
+      subject: `Phân công ca mới: ${route_name}`,
+      content: `Xe ${bus_plate} • Ngày ${shift_date} lúc ${departure_time}${notes ? ` • Ghi chú: ${notes}` : ''}`
+    });
+
     return res.status(201).json({
       success: true,
       message: `Đã phân công tài xế ${driver_name} (${bus_plate}) thành công!`,
@@ -146,6 +183,14 @@ const updateAssignmentStatus = async (req, res) => {
     );
 
     const [updated] = await pool.execute('SELECT * FROM driver_assignments WHERE id = ?', [id]);
+
+    const caCode = `CA-${String(id).padStart(4, '0')}`;
+    await notifyDriverInApp({
+      userId: assignment.driver_id,
+      subject: `Cập nhật ca ${caCode}: ${normalizedStatus}`,
+      content: `Tuyến ${assignment.route_name} (${assignment.bus_plate}) chuyển trạng thái sang ${normalizedStatus}${notes ? ` • Ghi chú: ${notes}` : ''}.`
+    });
+
     return res.status(200).json({
       success: true,
       message: `Đã cập nhật trạng thái ca chạy #${id} sang ${normalizedStatus}!`,
@@ -202,6 +247,11 @@ const addJourneyLog = async (req, res) => {
         'UPDATE driver_assignments SET status = "DELAYED", notes = ? WHERE id = ?',
         [`[Sự cố] ${checkpoint_name}: ${description}`, id]
       );
+      await notifyDriverInApp({
+        userId: existing[0].driver_id,
+        subject: `Cảnh báo sự cố: ${checkpoint_name}`,
+        content: description || `Ca CA-${String(id).padStart(4, '0')} (${existing[0].route_name}) đã chuyển sang trạng thái DELAYED.`
+      });
     }
 
     const [logRow] = await pool.execute('SELECT * FROM journey_logs WHERE id = ?', [result.insertId]);

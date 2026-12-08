@@ -20,6 +20,9 @@ import {
   Play,
   AlertTriangle,
   CheckCircle2,
+  X,
+  PhoneCall,
+  BookOpen,
 } from "lucide-react";
 import { getToken, clearToken, getProfileApi } from "../services/userApi";
 import {
@@ -29,6 +32,7 @@ import {
   getTripJourneyLogsApi,
   updateDriverAssignmentStatusApi,
   addDriverJourneyLogApi,
+  getMyNotificationsApi,
 } from "../services/busApi";
 import RideCheckInModal from "./RideCheckInModal";
 
@@ -103,9 +107,23 @@ function readStorageKey(user) {
   return `ecobus_driver_read_ids_${user.id}`;
 }
 
+function notifReadStorageKey(user) {
+  return `ecobus_driver_notif_read_${user.id}`;
+}
+
 function loadReadIds(user) {
   try {
     const saved = JSON.parse(localStorage.getItem(readStorageKey(user)));
+    if (Array.isArray(saved)) return new Set(saved);
+  } catch {
+    /* ignore */
+  }
+  return new Set();
+}
+
+function loadReadNotifKeys(user) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(notifReadStorageKey(user)));
     if (Array.isArray(saved)) return new Set(saved);
   } catch {
     /* ignore */
@@ -191,6 +209,12 @@ function DriverPortal({ user }) {
   const [view, setView] = useState(viewFromHash);
   const [rides, setRides] = useState([]);
   const [readIds, setReadIds] = useState(() => loadReadIds(user));
+  const [serverNotifications, setServerNotifications] = useState([]);
+  const [readNotifKeys, setReadNotifKeys] = useState(() =>
+    loadReadNotifKeys(user),
+  );
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [busyId, setBusyId] = useState(null);
@@ -203,7 +227,11 @@ function DriverPortal({ user }) {
     setLoading(true);
     setErrorMsg("");
     try {
-      const assignments = await getDriverScheduleApi();
+      const [assignments, myNotifs] = await Promise.all([
+        getDriverScheduleApi(),
+        getMyNotificationsApi().catch(() => []),
+      ]);
+      setServerNotifications(Array.isArray(myNotifs) ? myNotifs : []);
 
       const enriched = await Promise.all(
         assignments.map(async (a) => {
@@ -289,6 +317,13 @@ function DriverPortal({ user }) {
       JSON.stringify(Array.from(readIds)),
     );
   }, [readIds, user]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      notifReadStorageKey(user),
+      JSON.stringify(Array.from(readNotifKeys)),
+    );
+  }, [readNotifKeys, user]);
 
   useEffect(() => {
     const onHashChange = () => setView(viewFromHash());
@@ -432,6 +467,64 @@ function DriverPortal({ user }) {
   const activeRides = rides.filter((r) =>
     ["ASSIGNED", "IN_PROGRESS", "DELAYED"].includes(r.status),
   );
+
+  const popupNotifications = useMemo(() => {
+    const srvItems = serverNotifications.map((n) => ({
+      id: `srv_${n.id}`,
+      type: String(n.type || "SYSTEM").toUpperCase(),
+      title: n.subject,
+      message: n.content,
+      createdAt: n.created_at || n.sent_at || Date.now(),
+      source: "SERVICE",
+    }));
+
+    const rideItems = rides.map((r) => {
+      const boarded = r.passengers.filter((p) => p.isCheckedIn).length;
+      const metaLabel = (STATUS_META[r.status] || STATUS_META.ASSIGNED).label;
+      return {
+        id: `ride_${r.id}_${r.status}`,
+        type: r.status === "DELAYED" ? "INCIDENT" : "TRIP",
+        title: `${r.code} · ${r.routeLabel} (${metaLabel})`,
+        message: `Xe ${r.plateNumber} • Đã lên xe: ${boarded}/${r.passengers.length} • ${r.currentStop}`,
+        createdAt: r.notifiedAt,
+        rideId: r.id,
+        rideStatus: r.status,
+        source: "TRIP",
+      };
+    });
+
+    return [...srvItems, ...rideItems].sort(
+      (a, b) =>
+        (new Date(b.createdAt).getTime() || 0) -
+        (new Date(a.createdAt).getTime() || 0),
+    );
+  }, [serverNotifications, rides]);
+
+  const bellUnreadCount = popupNotifications.filter(
+    (item) => !readNotifKeys.has(item.id),
+  ).length;
+
+  const markPopupNotifRead = (notifKey) => {
+    setReadNotifKeys((prev) => new Set([...prev, notifKey]));
+  };
+
+  const markAllPopupNotifsRead = () => {
+    setReadNotifKeys(new Set(popupNotifications.map((item) => item.id)));
+  };
+
+  const handlePopupNotifClick = (item) => {
+    markPopupNotifRead(item.id);
+    if (item.rideId) {
+      markRead(item.rideId);
+      const isActive = ["ASSIGNED", "IN_PROGRESS", "DELAYED"].includes(
+        item.rideStatus,
+      );
+      goTo(isActive ? "tracking" : "notifications");
+    } else {
+      goTo("notifications");
+    }
+    setIsNotifOpen(false);
+  };
   const checkInRide = rides.find((r) => r.id === checkInRideId) || null;
 
   const navItems = [
@@ -571,25 +664,136 @@ function DriverPortal({ user }) {
             </button>
             <button
               title="Trợ giúp"
-              onClick={() =>
-                alert(
-                  "Cổng tài xế GreenC (Dữ liệu thực)\n\n• Thông báo cuốc xe: danh sách ca chạy điều hành giao từ Dispatch Service.\n• Theo dõi: xuất bến, soát vé QR thật (Booking Service), ghi trạm dừng / sự cố và kết thúc cuốc.\n\nHotline điều hành: 1900 6868",
-                )
-              }
+              onClick={() => {
+                setIsNotifOpen(false);
+                setIsHelpOpen(true);
+              }}
               className="text-slate-400 hover:text-slate-700"
             >
               <CircleHelp className="w-5 h-5" />
             </button>
-            <button
-              title="Thông báo"
-              onClick={() => goTo("notifications")}
-              className="relative text-slate-400 hover:text-slate-700"
-            >
-              <Bell className="w-5 h-5" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+            <div className="relative">
+              <button
+                title="Thông báo"
+                onClick={() => {
+                  setIsHelpOpen(false);
+                  setIsNotifOpen((o) => !o);
+                }}
+                className="relative text-slate-400 hover:text-slate-700 flex items-center justify-center"
+              >
+                <Bell className="w-5 h-5" />
+                {bellUnreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
+                    {bellUnreadCount > 9 ? "9+" : bellUnreadCount}
+                  </span>
+                )}
+              </button>
+
+              {isNotifOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setIsNotifOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-3 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-2xl z-40 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-slate-900">
+                          Thông báo
+                        </span>
+                        {bellUnreadCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-bold">
+                            {bellUnreadCount} mới
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {popupNotifications.length > 0 && bellUnreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={markAllPopupNotifsRead}
+                            className="text-[11px] font-bold text-brand-700 hover:text-brand-600"
+                          >
+                            Đánh dấu đã đọc
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setIsNotifOpen(false)}
+                          className="w-6 h-6 rounded-full hover:bg-slate-200 text-slate-400 flex items-center justify-center"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-96 overflow-y-auto divide-y divide-slate-100">
+                      {popupNotifications.length === 0 ? (
+                        <div className="px-5 py-10 text-center text-xs text-slate-400">
+                          Hiện chưa có thông báo nào.
+                        </div>
+                      ) : (
+                        popupNotifications.map((item) => {
+                          const isUnread = !readNotifKeys.has(item.id);
+                          const typeBadge =
+                            item.type === "DISPATCH_ALERT"
+                              ? {
+                                  label: "Điều phối",
+                                  cls: "bg-indigo-50 text-indigo-700",
+                                }
+                              : item.type === "INCIDENT"
+                                ? {
+                                    label: "Sự cố",
+                                    cls: "bg-rose-50 text-rose-700",
+                                  }
+                                : item.type === "SYSTEM"
+                                  ? {
+                                      label: "Hệ thống",
+                                      cls: "bg-amber-50 text-amber-700",
+                                    }
+                                  : {
+                                      label: "Chuyến xe",
+                                      cls: "bg-brand-50 text-brand-700",
+                                    };
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => handlePopupNotifClick(item)}
+                              className={`w-full text-left px-4 py-3.5 hover:bg-slate-50 transition flex items-start gap-3 ${
+                                isUnread ? "bg-brand-50/40" : ""
+                              }`}
+                            >
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                  <span
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${typeBadge.cls}`}
+                                  >
+                                    {typeBadge.label}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 shrink-0">
+                                    {timeAgo(item.createdAt)}
+                                  </span>
+                                </div>
+                                <p className="text-xs font-bold text-slate-900 leading-snug">
+                                  {item.title}
+                                </p>
+                                <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                                  {item.message}
+                                </p>
+                              </div>
+                              {isUnread && (
+                                <span className="w-2 h-2 rounded-full bg-brand-600 mt-1.5 shrink-0" />
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                </>
               )}
-            </button>
+            </div>
             <div className="h-6 w-px bg-slate-200" />
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-full bg-brand-50 text-brand-700 text-xs font-bold flex items-center justify-center">
@@ -685,6 +889,82 @@ function DriverPortal({ user }) {
         onClose={() => setCheckInRideId(null)}
         onCheckedIn={handlePassengerCheckedIn}
       />
+
+      {isHelpOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          onClick={() => setIsHelpOpen(false)}
+        >
+          <div
+            className="bg-white rounded-3xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-[#054241] text-white px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[#B1D99A] text-[#054241] flex items-center justify-center">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base">
+                    Cổng tài xế GreenC
+                  </h3>
+                  <p className="text-xs text-[#DAE5C7]">
+                    Hướng dẫn vận hành & hỗ trợ điều hành
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsHelpOpen(false)}
+                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-3 text-sm text-slate-700">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <p className="font-bold text-slate-900">1. Thông báo cuốc xe</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Hiển thị danh sách ca chạy điều hành giao trực tiếp từ Dispatch Service kèm danh sách hành khách đặt vé.
+                </p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <p className="font-bold text-slate-900">2. Theo dõi & Soát vé QR</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Xác nhận xuất bến, quét mã QR hoặc điểm danh hành khách theo ghế (đồng bộ trực tiếp Booking Service).
+                </p>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <p className="font-bold text-slate-900">3. Trạm dừng & Sự cố</p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Ghi nhận trạm dừng chân, báo sự cố dọc đường và xác nhận hoàn thành cuốc khi cập bến đích.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-emerald-900">
+                  <PhoneCall className="w-4 h-4 text-emerald-700 shrink-0" />
+                  <span className="text-xs font-bold">Hotline điều hành 24/7:</span>
+                </div>
+                <span className="font-mono text-sm font-black text-emerald-800">
+                  1900 6868
+                </span>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsHelpOpen(false)}
+                className="px-5 py-2 rounded-xl bg-[#054241] hover:bg-[#0B5552] text-white text-xs font-bold transition"
+              >
+                Đã hiểu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
