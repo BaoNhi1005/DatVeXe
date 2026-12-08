@@ -810,22 +810,6 @@ function DriverPortal({ user }) {
                 </>
               )}
             </div>
-            <div className="h-6 w-px bg-slate-200" />
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-brand-50 text-brand-700 text-xs font-bold flex items-center justify-center">
-                {initials(user.fullName)}
-              </div>
-              <span className="hidden sm:block text-sm font-semibold text-slate-700">
-                {user.fullName}
-              </span>
-            </div>
-            <button
-              title="Đăng xuất"
-              onClick={handleLogout}
-              className="text-slate-400 hover:text-rose-600"
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
           </div>
         </header>
 
