@@ -20,6 +20,7 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
   const [pickupPoint, setPickupPoint] = useState(trip.originStation);
   const [paymentMethod, setPaymentMethod] = useState('QR_PAYMENT'); // 'QR_PAYMENT' | 'BANK_TRANSFER'
   const [isProcessing, setIsProcessing] = useState(false);
+  const [holdFailed, setHoldFailed] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   // Thông tin xem trước QR / Chuyển khoản (KHÔNG tạo đơn trong DB cho tới khi bấm xác nhận thanh toán)
@@ -34,22 +35,41 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
 
   const sessionIdRef = useRef(`sess_${currentUser?.id || 'guest'}_${Date.now()}`);
   const isCompletedRef = useRef(false);
+  const hasHeldRef = useRef(false);
 
   // Countdown timer: 10 phút (600s)
   const [timeLeft, setTimeLeft] = useState(600);
 
   // Giữ chỗ 10 phút qua booking-service khi mở modal; đóng modal trước khi thanh toán sẽ tự nhả ghế
+  // Tránh race-condition & deadlock khi React StrictMode chạy effect 2 lần liên tiếp
   useEffect(() => {
-    holdSeatsApi({
-      trip_id: trip.id,
-      seat_codes: selectedSeats,
-      session_id: sessionIdRef.current
-    }).catch((err) => {
-      setErrorMessage(err.message);
-    });
+    let isMounted = true;
+    const holdTimer = setTimeout(() => {
+      holdSeatsApi({
+        trip_id: trip.id,
+        seat_codes: selectedSeats,
+        session_id: sessionIdRef.current
+      })
+        .then(() => {
+          if (isMounted) {
+            hasHeldRef.current = true;
+            setHoldFailed(false);
+            setErrorMessage('');
+          }
+        })
+        .catch((err) => {
+          if (isMounted) {
+            setHoldFailed(true);
+            setErrorMessage(err.message);
+          }
+        });
+    }, 0);
 
     return () => {
-      if (!isCompletedRef.current) {
+      isMounted = false;
+      clearTimeout(holdTimer);
+      if (hasHeldRef.current && !isCompletedRef.current) {
+        hasHeldRef.current = false;
         releaseSeatsApi({
           trip_id: trip.id,
           seat_codes: selectedSeats,
@@ -101,6 +121,7 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
   // Bước 1 -> Bước 2: Chỉ lấy thông tin QR / MB Bank để hiển thị (CHƯA ghi đơn vào booking_db)
   const handleProceedToPayment = async (e) => {
     e.preventDefault();
+    if (holdFailed) return;
     setErrorMessage('');
     if (!fullName.trim() || !phone.trim() || !email.trim()) {
       setErrorMessage("Vui lòng điền đầy đủ họ tên, số điện thoại và email!");
@@ -156,19 +177,21 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
       const payInit = await initiatePaymentApi({
         booking_id: booking.id,
         booking_code: booking.booking_code,
-        amount: finalPrice,
+        amount: verifiedTotal,
         payment_method: 'BANK_TRANSFER'
       });
 
-      if (payInit?.data?.payment_id) {
-        await webhookPaymentApi({
-          payment_id: payInit.data.payment_id,
-          transaction_id: `MB-${Date.now()}`,
-          gateway_status: 'SUCCESS',
-          bank_code: 'MBBANK',
-          amount_paid: finalPrice
-        }).catch(() => {});
+      if (!payInit?.data?.payment_id) {
+        throw new Error('Không khởi tạo được giao dịch thanh toán!');
       }
+
+      await webhookPaymentApi({
+        payment_id: payInit.data.payment_id,
+        transaction_id: `MB-${Date.now()}`,
+        gateway_status: 'SUCCESS',
+        bank_code: 'MBBANK',
+        amount_paid: verifiedTotal
+      });
 
       const emailRes = await sendBookingEmailApi({
         user_id: currentUser?.id || null,
@@ -179,7 +202,7 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
         route_name: `${trip.originStation} → ${trip.destStation}`,
         departure_time: trip.departureTime,
         bus_plate: trip.plateNumber,
-        total_amount: finalPrice,
+        total_amount: verifiedTotal,
         tickets: booking.tickets || []
       }).catch(() => null);
 
@@ -188,7 +211,7 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
         customer: { fullName: fullName.trim(), phone: phone.trim(), email: email.trim(), pickupPoint },
         trip,
         selectedSeats,
-        totalPrice: finalPrice,
+        totalPrice: verifiedTotal,
         paymentMethod: paymentMethod === 'QR_PAYMENT' ? 'Quét mã VietQR' : 'Chuyển khoản MB Bank',
         tickets: booking.tickets || [],
         emailPreviewUrl: emailRes?.data?.preview_url || null
@@ -418,7 +441,7 @@ export default function CheckoutModal({ trip, selectedSeats, currentUser, onClos
             <div className="pt-2">
               <button
                 type="submit"
-                disabled={isProcessing}
+                disabled={isProcessing || holdFailed}
                 className="w-full py-4 rounded-xl bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-700 hover:to-brand-600 disabled:opacity-60 text-white font-black text-base shadow-lg shadow-brand-500/30 flex items-center justify-center gap-2 transition-all"
               >
                 {isProcessing ? (

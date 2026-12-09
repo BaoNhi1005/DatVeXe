@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { X, Navigation, Phone, Gauge, Clock, Bus, LocateFixed } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { getTripTrackingApi, getTripJourneyLogsApi } from '../../services/busApi';
+import { getTripTrackingApi, getTripJourneyLogsApi, updateTripLocationApi } from '../../services/busApi';
 
 // Tọa độ dự phòng khi mất kết nối Internet tới OSRM
 const FALLBACK_ROUTE_COORDINATES = [
@@ -89,7 +89,7 @@ function formatDuration(minutes) {
   return `~ ${h} giờ ${m} phút`;
 }
 
-export default function TripTrackingModal({ isOpen, onClose, ticket }) {
+export default function TripTrackingModal({ isOpen, onClose, ticket, mode = 'customer' }) {
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const busMarkerRef = useRef(null);
@@ -98,6 +98,8 @@ export default function TripTrackingModal({ isOpen, onClose, ticket }) {
   const routeCoordsRef = useRef(FALLBACK_ROUTE_COORDINATES);
   const routeMetaRef = useRef({ distanceKm: 315, durationMin: 330 });
   const watchIdRef = useRef(null);
+  const lastPushAtRef = useRef(0);
+  const isDeviceGpsActiveRef = useRef(false);
 
   const [speed, setSpeed] = useState(0);
   const [trackingInfo, setTrackingInfo] = useState(null);
@@ -112,24 +114,90 @@ export default function TripTrackingModal({ isOpen, onClose, ticket }) {
     loadingRoute: true
   });
 
-  // 1. Lấy dữ liệu từ trip-service & dispatch-service
+  // Helper cập nhật marker xe + tiến độ trên bản đồ hiện tại (không khởi tạo lại Leaflet map)
+  const applyCoordinatesToMap = (lat, lng, speedKmh, popupTitle = 'Vị trí GPS thiết bị') => {
+    const coords = routeCoordsRef.current;
+    const destCoord = coords[coords.length - 1];
+    const remKm = Math.round(calcDistanceKm(lat, lng, destCoord[0], destCoord[1]));
+    const etaMin = speedKmh > 5 ? Math.round((remKm / speedKmh) * 60) : Math.round((remKm / 55) * 60);
+
+    setSpeed(Math.round(speedKmh || 0));
+
+    if (busMarkerRef.current) {
+      busMarkerRef.current.setLatLng([lat, lng]);
+      busMarkerRef.current.setPopupContent(
+        `<b>${popupTitle}</b><br>Tốc độ: ${Math.round(speedKmh || 0)} km/h<br>(${lat.toFixed(4)}, ${lng.toFixed(4)})`
+      );
+    }
+    if (mapRef.current) {
+      mapRef.current.panTo([lat, lng], { animate: true });
+    }
+
+    const nearestIdx = findNearestCoordIndex(coords, lat, lng);
+    if (traveledLineRef.current) {
+      traveledLineRef.current.setLatLngs(coords.slice(0, nearestIdx + 1));
+    }
+    if (remainingLineRef.current) {
+      remainingLineRef.current.setLatLngs(coords.slice(nearestIdx));
+    }
+
+    setRouteStats(prev => ({
+      ...prev,
+      remainingKm: remKm,
+      etaText: formatDuration(etaMin)
+    }));
+  };
+
+  // 1. Lấy dữ liệu từ trip-service & dispatch-service (+ tự động poll vị trí GPS tài xế mỗi 4s ở chế độ khách hàng)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setGpsNotice('');
+      return;
+    }
     const tripId = ticket?.tripId || 1;
+    let cancelled = false;
+
+    const applyServerTracking = (data) => {
+      if (cancelled || !data) return;
+      setTrackingInfo(data);
+      if (data.has_live_gps && data.current_location?.lat != null && data.current_location?.lng != null && !isDeviceGpsActiveRef.current) {
+        const lat = Number(data.current_location.lat);
+        const lng = Number(data.current_location.lng);
+        const spd = Number(data.speed_kmh || 0);
+        applyCoordinatesToMap(lat, lng, spd, 'Vị trí xe trực tiếp từ tài xế');
+        const updatedAt = data.current_location.updated_at ? new Date(data.current_location.updated_at) : new Date();
+        const timeStr = Number.isNaN(updatedAt.getTime()) ? '' : ` • Cập nhật lúc ${updatedAt.toLocaleTimeString('vi-VN')}`;
+        setGpsNotice(`Đang nhận GPS trực tiếp từ tài xế (${lat.toFixed(4)}, ${lng.toFixed(4)})${timeStr}`);
+      }
+    };
 
     getTripTrackingApi(tripId)
-      .then((data) => {
-        setTrackingInfo(data);
-        setSpeed(0); // Xe chỉ hiển thị tốc độ thật khi có tín hiệu GPS di chuyển
-      })
+      .then(applyServerTracking)
       .catch(() => {});
 
     getTripJourneyLogsApi(tripId)
       .then((data) => {
-        if (data?.logs) setJourneyLogs(data.logs);
+        if (!cancelled && data?.logs) setJourneyLogs(data.logs);
       })
-      .catch(() => setJourneyLogs([]));
-  }, [isOpen, ticket?.tripId]);
+      .catch(() => {
+        if (!cancelled) setJourneyLogs([]);
+      });
+
+    let pollTimer = null;
+    if (mode !== 'driver') {
+      pollTimer = setInterval(() => {
+        if (isDeviceGpsActiveRef.current) return;
+        getTripTrackingApi(tripId)
+          .then(applyServerTracking)
+          .catch(() => {});
+      }, 4000);
+    }
+
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+    };
+  }, [isOpen, ticket?.tripId, mode]);
 
   // Helper dọn dẹp watchPosition của thiết bị
   const stopDeviceGps = () => {
@@ -137,15 +205,20 @@ export default function TripTrackingModal({ isOpen, onClose, ticket }) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
     }
+    isDeviceGpsActiveRef.current = false;
     setIsDeviceGpsActive(false);
   };
 
-  // Bật / Tắt theo dõi GPS thật từ thiết bị người dùng (chỉ di chuyển khi thiết bị di chuyển thật)
+  // Bật / Tắt theo dõi GPS thật từ thiết bị (chế độ tài xế sẽ đồng thời phát tọa độ lên trip-service mỗi 3s)
   const handleToggleDeviceGps = () => {
     if (isDeviceGpsActive) {
       stopDeviceGps();
       setSpeed(0);
-      setGpsNotice('Đã tắt GPS thiết bị. Xe đứng yên tại vị trí gần nhất.');
+      setGpsNotice(
+        mode === 'driver'
+          ? 'Đã tạm dừng phát GPS trực tiếp lên hệ thống.'
+          : 'Đã tắt GPS thiết bị. Tiếp tục theo dõi vị trí từ tài xế (nếu có).'
+      );
       return;
     }
 
@@ -154,48 +227,60 @@ export default function TripTrackingModal({ isOpen, onClose, ticket }) {
       return;
     }
 
-    setGpsNotice('Đang lấy tọa độ GPS thật từ thiết bị của bạn...');
+    const tripId = ticket?.tripId || 1;
+    lastPushAtRef.current = 0;
+    setGpsNotice(
+      mode === 'driver'
+        ? 'Đang lấy tọa độ GPS để phát trực tiếp cho hành khách...'
+        : 'Đang lấy tọa độ GPS thật từ thiết bị của bạn...'
+    );
+    isDeviceGpsActiveRef.current = true;
     setIsDeviceGpsActive(true);
 
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
-        const { latitude, longitude, speed: rawSpeed } = position.coords;
+        const { latitude, longitude, speed: rawSpeed, heading } = position.coords;
         const speedKmh = rawSpeed && rawSpeed > 0 ? Math.round(rawSpeed * 3.6) : 0;
-        setSpeed(speedKmh);
-        setGpsNotice(
-          speedKmh > 0
-            ? `GPS trực tiếp: đang di chuyển (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`
-            : `GPS trực tiếp: đang đứng yên (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`
+
+        applyCoordinatesToMap(
+          latitude,
+          longitude,
+          speedKmh,
+          mode === 'driver' ? 'Vị trí xe trực tiếp (Tài xế đang phát)' : 'Vị trí GPS thiết bị'
         );
 
-        const coords = routeCoordsRef.current;
-        const destCoord = coords[coords.length - 1];
-        const remKm = Math.round(calcDistanceKm(latitude, longitude, destCoord[0], destCoord[1]));
-        const etaMin = speedKmh > 5 ? Math.round((remKm / speedKmh) * 60) : Math.round((remKm / 55) * 60);
-
-        if (busMarkerRef.current) {
-          busMarkerRef.current.setLatLng([latitude, longitude]);
-          busMarkerRef.current.setPopupContent(
-            `<b>Vị trí GPS thiết bị</b><br>Tốc độ: ${speedKmh} km/h<br>(${latitude.toFixed(4)}, ${longitude.toFixed(4)})`
+        if (mode === 'driver') {
+          const now = Date.now();
+          if (now - lastPushAtRef.current >= 3000) {
+            lastPushAtRef.current = now;
+            updateTripLocationApi(tripId, {
+              latitude,
+              longitude,
+              speed_kmh: speedKmh,
+              heading: heading ?? null
+            })
+              .then(() => {
+                setGpsNotice(
+                  `Đang phát GPS trực tiếp cho hành khách (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) • Đã đồng bộ lên server`
+                );
+              })
+              .catch(() => {
+                setGpsNotice(
+                  `Đã định vị (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) • Đang thử đồng bộ lại lên server...`
+                );
+              });
+          } else {
+            setGpsNotice(
+              `Đang phát GPS trực tiếp cho hành khách (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`
+            );
+          }
+        } else {
+          setGpsNotice(
+            speedKmh > 0
+              ? `GPS thiết bị: đang di chuyển (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`
+              : `GPS thiết bị: đang đứng yên (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`
           );
         }
-        if (mapRef.current) {
-          mapRef.current.panTo([latitude, longitude], { animate: true });
-        }
-
-        const nearestIdx = findNearestCoordIndex(coords, latitude, longitude);
-        if (traveledLineRef.current) {
-          traveledLineRef.current.setLatLngs(coords.slice(0, nearestIdx + 1));
-        }
-        if (remainingLineRef.current) {
-          remainingLineRef.current.setLatLngs(coords.slice(nearestIdx));
-        }
-
-        setRouteStats(prev => ({
-          ...prev,
-          remainingKm: remKm,
-          etaText: formatDuration(etaMin)
-        }));
       },
       (err) => {
         stopDeviceGps();
@@ -247,11 +332,17 @@ export default function TripTrackingModal({ isOpen, onClose, ticket }) {
       routeCoordsRef.current = coords;
       routeMetaRef.current = { distanceKm: routeData.distanceKm, durationMin: routeData.durationMin };
 
-      // Đặt xe tại vị trí thực tế gần nhất (từ dispatch logs mới nhất hoặc điểm xuất phát) — ĐỨNG YÊN cho tới khi có GPS mới
+      // Đặt xe tại vị trí thực tế mới nhất (GPS tài xế nếu có, hoặc log mới nhất, hoặc điểm xuất phát)
       const latestLogWithCoords = [...journeyLogs].reverse().find(l => l.latitude && l.longitude);
-      const initialIdx = latestLogWithCoords
-        ? findNearestCoordIndex(coords, Number(latestLogWithCoords.latitude), Number(latestLogWithCoords.longitude))
-        : 0;
+      const hasLiveGps = Boolean(trackingInfo?.has_live_gps && trackingInfo?.current_location?.lat != null);
+      const busLatLng = hasLiveGps
+        ? [Number(trackingInfo.current_location.lat), Number(trackingInfo.current_location.lng)]
+        : null;
+      const initialIdx = busLatLng
+        ? findNearestCoordIndex(coords, busLatLng[0], busLatLng[1])
+        : latestLogWithCoords
+          ? findNearestCoordIndex(coords, Number(latestLogWithCoords.latitude), Number(latestLogWithCoords.longitude))
+          : 0;
       const restIndex = Math.floor(coords.length * 0.5);
 
       const remainRatio = Math.max(0, 1 - initialIdx / Math.max(1, coords.length - 1));
@@ -318,9 +409,14 @@ export default function TripTrackingModal({ isOpen, onClose, ticket }) {
         iconAnchor: [16, 16],
       });
 
-      const busMarker = L.marker(coords[initialIdx], { icon: busIcon })
+      const initialMarkerCoord = busLatLng || coords[initialIdx];
+      const busMarker = L.marker(initialMarkerCoord, { icon: busIcon })
         .addTo(map)
-        .bindPopup(`<b>Xe ${plate}</b><br>${latestLogWithCoords ? latestLogWithCoords.checkpoint_name : 'Đang chờ tín hiệu GPS di chuyển'}`)
+        .bindPopup(
+          busLatLng
+            ? `<b>Xe ${plate}</b><br>Vị trí GPS trực tiếp từ tài xế (${Number(trackingInfo?.speed_kmh || 0)} km/h)`
+            : `<b>Xe ${plate}</b><br>${latestLogWithCoords ? latestLogWithCoords.checkpoint_name : 'Đang chờ tín hiệu GPS di chuyển'}`
+        )
         .openPopup();
       busMarkerRef.current = busMarker;
     });
@@ -373,7 +469,11 @@ export default function TripTrackingModal({ isOpen, onClose, ticket }) {
               title="Bật định vị GPS thực tế từ thiết bị của bạn"
             >
               <LocateFixed className={`w-3.5 h-3.5 ${isDeviceGpsActive ? 'animate-pulse' : ''}`} />
-              <span>{isDeviceGpsActive ? 'Đang định vị GPS thật' : 'Bật GPS thực tế'}</span>
+              <span>
+                {mode === 'driver'
+                  ? (isDeviceGpsActive ? 'Đang phát GPS trực tiếp' : 'Phát GPS cho khách')
+                  : (isDeviceGpsActive ? 'Đang định vị GPS thật' : 'Bật GPS thực tế')}
+              </span>
             </button>
 
             <button

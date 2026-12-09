@@ -5,7 +5,7 @@ const swaggerUi = require('swagger-ui-express');
 
 dotenv.config();
 
-const { testConnection } = require('./config/db');
+const { pool, testConnection } = require('./config/db');
 const swaggerSpec = require('./config/swagger');
 const stationRoutes = require('./routes/stationRoutes');
 const tripRoutes = require('./routes/tripRoutes');
@@ -44,9 +44,30 @@ app.use((req, res) => {
   });
 });
 
+// Tự động tạo bảng lưu vị trí GPS trực tiếp (idempotent) cho các DB chưa chạy lại SQL
+async function ensureTripLiveLocationTable() {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS trip_live_locations (
+        trip_id INT PRIMARY KEY,
+        driver_id INT NULL,
+        latitude DECIMAL(10, 7) NOT NULL,
+        longitude DECIMAL(10, 7) NOT NULL,
+        speed_kmh DECIMAL(5, 2) NOT NULL DEFAULT 0,
+        heading DECIMAL(5, 2) NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT fk_live_loc_trip FOREIGN KEY (trip_id) REFERENCES trips (id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    `);
+  } catch (err) {
+    console.error('⚠️ [trip-service] Auto-migrate trip_live_locations warning:', err.message);
+  }
+}
+
 // 5. Khởi động server
 async function startServer() {
   await testConnection();
+  await ensureTripLiveLocationTable();
 
   app.listen(PORT, () => {
     console.log(`🚀 [trip-service] đang chạy tại: http://localhost:${PORT}`);

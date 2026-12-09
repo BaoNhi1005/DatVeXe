@@ -42,7 +42,7 @@ export const POPULAR_ROUTES = [
     distance: "120 km",
     duration: "2.0 giờ",
     price: 150000,
-    image: "https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=600&q=80",
+    image: "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=600&q=80",
     tripsCount: 22
   }
 ];

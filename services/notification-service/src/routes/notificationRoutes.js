@@ -4,6 +4,7 @@ const notificationController = require("../controllers/notificationController");
 const {
   authenticateToken,
   authorizeRoles,
+  authenticateInternalOrAdmin,
 } = require("../middlewares/notification-authMiddleware");
 /**
  * @swagger
@@ -103,6 +104,18 @@ router.post("/trip-reminder", notificationController.sendTripReminder);
  *       200:
  *         description: "Danh sách lịch sử thông báo"
  */
+router.get(
+  "/my",
+  authenticateToken,
+  notificationController.getMyNotifications,
+);
+
+router.post(
+  "/in-app",
+  authenticateInternalOrAdmin,
+  notificationController.createInAppNotification,
+);
+
 router.get(
   "/history",
   authenticateToken,

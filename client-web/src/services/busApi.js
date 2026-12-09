@@ -105,6 +105,14 @@ export async function getTripTrackingApi(tripId) {
   return data.data;
 }
 
+export async function updateTripLocationApi(tripId, { latitude, longitude, speed_kmh = 0, heading = null }) {
+  return requestJson(`/api/trips/${tripId}/tracking`, {
+    method: 'PUT',
+    body: { latitude, longitude, speed_kmh, heading },
+    auth: true
+  });
+}
+
 // === BOOKING SERVICE ===
 export async function holdSeatsApi({ trip_id, seat_codes, session_id }) {
   return requestJson('/api/bookings/hold-seats', {
@@ -208,6 +216,14 @@ export async function sendRefundEmailApi(payload) {
     method: 'POST',
     body: payload
   });
+}
+
+export async function getMyNotificationsApi() {
+  const data = await requestJson('/api/notifications/my', {
+    method: 'GET',
+    auth: true
+  });
+  return data.data || [];
 }
 
 // === DISPATCH SERVICE ===

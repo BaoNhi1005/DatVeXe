@@ -120,6 +120,7 @@ router.get('/trips/:id/seats', tripController.getTripSeats);
  *         description: Dữ liệu đo đạc GPS và thông tin tài xế đang lái
  */
 router.get('/trips/:id/tracking', tripController.getTripTracking);
+router.put('/trips/:id/tracking', authenticateToken, authorizeRoles('DRIVER', 'ADMIN'), tripController.updateTripTracking);
 
 /**
  * @swagger
