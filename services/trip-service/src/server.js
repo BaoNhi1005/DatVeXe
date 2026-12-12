@@ -9,6 +9,8 @@ const { pool, testConnection } = require('./config/db');
 const swaggerSpec = require('./config/swagger');
 const stationRoutes = require('./routes/stationRoutes');
 const tripRoutes = require('./routes/tripRoutes');
+const scheduleRoutes = require('./routes/scheduleRoutes');
+const scheduleController = require('./controllers/scheduleController');
 
 const app = express();
 const PORT = process.env.PORT || 5002;
@@ -35,6 +37,7 @@ app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
 // 3. Mount Routes
 app.use('/api', stationRoutes);
 app.use('/api', tripRoutes);
+app.use('/api', scheduleRoutes);
 
 // 4. 404 Handler
 app.use((req, res) => {
@@ -68,11 +71,26 @@ async function ensureTripLiveLocationTable() {
 async function startServer() {
   await testConnection();
   await ensureTripLiveLocationTable();
+  try {
+    await scheduleController.ensureScheduleSchema();
+    const initialGeneration = await scheduleController.generateUpcomingTrips();
+    console.log(`🗓️ [trip-service] Auto-generated ${initialGeneration.created || 0} upcoming trips (30-day window).`);
+  } catch (err) {
+    console.error('⚠️ [trip-service] Schedule auto-generation warning:', err.message);
+  }
 
   app.listen(PORT, () => {
     console.log(`🚀 [trip-service] đang chạy tại: http://localhost:${PORT}`);
     console.log(`📖 [Swagger UI] Xem tài liệu API tại: http://localhost:${PORT}/api-docs`);
   });
+
+  // Duy trì cửa sổ mở bán 30 ngày; bổ sung chuyến mới mỗi 6 giờ.
+  const scheduleTimer = setInterval(() => {
+    scheduleController.generateUpcomingTrips()
+      .then((result) => console.log(`🗓️ [trip-service] Schedule refresh: +${result.created || 0} trips, ${result.skipped || 0} skipped.`))
+      .catch((err) => console.error('⚠️ [trip-service] Schedule refresh failed:', err.message));
+  }, 6 * 60 * 60 * 1000);
+  if (scheduleTimer.unref) scheduleTimer.unref();
 }
 
 startServer();

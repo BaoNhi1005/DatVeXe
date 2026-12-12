@@ -33,6 +33,7 @@ const {
  */
 router.post(
   "/booking-confirmation",
+  authenticateToken,
   notificationController.sendBookingConfirmation,
 );
 
